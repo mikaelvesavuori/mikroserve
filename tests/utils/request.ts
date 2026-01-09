@@ -1,5 +1,8 @@
 import http from 'node:http';
-import http2, { type IncomingHttpHeaders, type IncomingHttpStatusHeader } from 'node:http2';
+import http2, {
+  type IncomingHttpHeaders,
+  type IncomingHttpStatusHeader
+} from 'node:http2';
 import https from 'node:https';
 import { URLSearchParams } from 'node:url';
 
@@ -8,10 +11,14 @@ export const makeRequest = (
   options: http.RequestOptions & {
     rejectUnauthorized?: boolean;
     rawBody?: boolean;
+    body?: any;
+    responseType?: 'json' | 'buffer' | 'text';
+    resolveOnError?: boolean; // If true, resolve even on 4xx/5xx status codes
   } = {},
   data?: any
 ): Promise<{
   status: number;
+  statusCode: number;
   headers: http.IncomingHttpHeaders;
   data: any;
 }> => {
@@ -29,27 +36,41 @@ export const makeRequest = (
       path: `${urlObj.pathname}${urlObj.search}`
     };
 
-    // @ts-ignore
-    if (data && !reqOptions.headers['Content-Type'])
-      // @ts-ignore
+    // Support both 'body' and 'data' parameters for backward compatibility
+    const bodyData = options.body !== undefined ? options.body : data;
+
+    // @ts-expect-error
+    if (bodyData && !reqOptions.headers['Content-Type'])
+      // @ts-expect-error
       reqOptions.headers['Content-Type'] = 'application/json';
 
     let requestBody: string | Buffer = '';
-    if (data) {
-      // @ts-ignore
-      const contentType: string = (reqOptions.headers['Content-Type'] || '') as string;
+    if (bodyData) {
+      // @ts-expect-error
+      const contentType: string = (reqOptions.headers['Content-Type'] ||
+        '') as string;
 
-      if (options.rawBody) requestBody = data.toString();
-      else if (contentType.includes('application/json')) requestBody = JSON.stringify(data);
-      else if (
+      // Handle Buffer bodies directly
+      if (Buffer.isBuffer(bodyData)) {
+        requestBody = bodyData;
+      } else if (options.rawBody) {
+        requestBody = bodyData.toString();
+      } else if (contentType.includes('application/json')) {
+        requestBody = JSON.stringify(bodyData);
+      } else if (
         contentType.includes('application/x-www-form-urlencoded') &&
-        data instanceof URLSearchParams
-      )
-        requestBody = data.toString();
-      else requestBody = data.toString();
+        bodyData instanceof URLSearchParams
+      ) {
+        requestBody = bodyData.toString();
+      } else if (typeof bodyData === 'string') {
+        requestBody = bodyData;
+      } else {
+        requestBody = bodyData.toString();
+      }
 
-      // @ts-ignore
-      reqOptions.headers['Content-Length'] = Buffer.byteLength(requestBody).toString();
+      // @ts-expect-error
+      reqOptions.headers['Content-Length'] =
+        Buffer.byteLength(requestBody).toString();
     }
 
     const req = lib.request(reqOptions, (res) => {
@@ -58,23 +79,41 @@ export const makeRequest = (
       res.on('data', (chunk) => chunks.push(chunk));
 
       res.on('end', () => {
-        const body = Buffer.concat(chunks).toString();
+        const bodyBuffer = Buffer.concat(chunks);
         let parsedBody: any;
 
-        try {
-          parsedBody = body ? JSON.parse(body) : '';
-        } catch (_error: any) {
-          parsedBody = body;
+        // Handle different response types
+        if (options.responseType === 'buffer') {
+          parsedBody = bodyBuffer;
+        } else if (options.responseType === 'text') {
+          parsedBody = bodyBuffer.toString();
+        } else {
+          // Default: try to parse as JSON, fallback to string
+          const bodyString = bodyBuffer.toString();
+          try {
+            parsedBody = bodyString ? JSON.parse(bodyString) : '';
+          } catch (_error: any) {
+            parsedBody = bodyString;
+          }
         }
 
         const response = {
           status: res.statusCode || 0,
+          statusCode: res.statusCode || 0,
           headers: res.headers,
           data: parsedBody
         };
 
-        if (res.statusCode && res.statusCode >= 400) reject(response);
-        else resolve(response);
+        // Resolve or reject based on status code and options
+        if (
+          res.statusCode &&
+          res.statusCode >= 400 &&
+          !options.resolveOnError
+        ) {
+          reject(response);
+        } else {
+          resolve(response);
+        }
       });
     });
 
@@ -184,7 +223,10 @@ export function makeHttp2Request(
       }
 
       const response = {
-        status: Number.parseInt(responseHeaders[':status']?.toString() || '200', 10),
+        status: Number.parseInt(
+          responseHeaders[':status']?.toString() || '200',
+          10
+        ),
         headers: normalizedHeaders,
         data: parsedBody
       };

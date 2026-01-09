@@ -12,8 +12,18 @@ export const baseConfig = (options: MikroServeOptions) => ({
   options: [
     { flag: '--port', path: 'port', defaultValue: defaults.port },
     { flag: '--host', path: 'host', defaultValue: defaults.host },
-    { flag: '--https', path: 'useHttps', defaultValue: defaults.useHttps, isFlag: true },
-    { flag: '--http2', path: 'useHttp2', defaultValue: defaults.useHttp2, isFlag: true },
+    {
+      flag: '--https',
+      path: 'useHttps',
+      defaultValue: defaults.useHttps,
+      isFlag: true
+    },
+    {
+      flag: '--http2',
+      path: 'useHttp2',
+      defaultValue: defaults.useHttp2,
+      isFlag: true
+    },
     { flag: '--cert', path: 'sslCert', defaultValue: defaults.sslCert },
     { flag: '--key', path: 'sslKey', defaultValue: defaults.sslKey },
     { flag: '--ca', path: 'sslCa', defaultValue: defaults.sslCa },
@@ -34,7 +44,22 @@ export const baseConfig = (options: MikroServeOptions) => ({
       defaultValue: defaults.allowedDomains,
       parser: parsers.array
     },
-    { flag: '--debug', path: 'debug', defaultValue: defaults.debug, isFlag: true }
+    {
+      flag: '--debug',
+      path: 'debug',
+      defaultValue: defaults.debug,
+      isFlag: true
+    },
+    {
+      flag: '--max-body-size',
+      path: 'maxBodySize',
+      defaultValue: defaults.maxBodySize
+    },
+    {
+      flag: '--request-timeout',
+      path: 'requestTimeout',
+      defaultValue: defaults.requestTimeout
+    }
   ],
   config: options
 });

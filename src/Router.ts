@@ -55,7 +55,10 @@ export class Router {
   /**
    * @description Register a DELETE route.
    */
-  public delete(path: string, ...handlers: (RouteHandler | Middleware)[]): this {
+  public delete(
+    path: string,
+    ...handlers: (RouteHandler | Middleware)[]
+  ): this {
     const handler = handlers.pop() as RouteHandler;
     return this.register('DELETE', path, handler, handlers as Middleware[]);
   }
@@ -88,7 +91,10 @@ export class Router {
   /**
    * @description Register an OPTIONS route.
    */
-  public options(path: string, ...handlers: (RouteHandler | Middleware)[]): this {
+  public options(
+    path: string,
+    ...handlers: (RouteHandler | Middleware)[]
+  ): this {
     const handler = handlers.pop() as RouteHandler;
     return this.register('OPTIONS', path, handler, handlers as Middleware[]);
   }
@@ -123,7 +129,10 @@ export class Router {
   /**
    * @description Handle a request and find the matching route.
    */
-  public async handle(req: RequestType, res: ResponseType): Promise<HandlerResponse | null> {
+  public async handle(
+    req: RequestType,
+    res: ResponseType
+  ): Promise<HandlerResponse | null> {
     const method = req.method || 'GET';
     const url = new URL(req.url || '/', `http://${req.headers.host}`);
     const path = url.pathname;
@@ -144,13 +153,17 @@ export class Router {
       res: res as any,
       params,
       query,
-      // @ts-ignore
+      // @ts-expect-error
       body: req.body || {},
       headers: req.headers,
       path,
       state: {},
       raw: () => res,
-      binary: (content: Buffer, contentType = 'application/octet-stream', status = 200) => ({
+      binary: (
+        content: Buffer,
+        contentType = 'application/octet-stream',
+        status = 200
+      ) => ({
         statusCode: status,
         body: content,
         headers: {

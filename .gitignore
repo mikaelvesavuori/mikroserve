@@ -16,6 +16,7 @@ dist/
 docs/
 .aws-sam/
 .unikraft/
+.claude/
 package-lock.json
 
 mikrodb.config.json

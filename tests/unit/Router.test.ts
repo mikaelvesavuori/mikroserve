@@ -1,7 +1,11 @@
 import type http from 'node:http';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-import type { Context, Middleware, RouteHandler } from '../../src/interfaces/index.js';
+import type {
+  Context,
+  Middleware,
+  RouteHandler
+} from '../../src/interfaces/index.js';
 
 import { Router } from '../../src/Router.js';
 
@@ -33,7 +37,9 @@ describe('Router', () => {
 
   describe('Route Registration', () => {
     test('It should register GET routes', async () => {
-      const handler = vi.fn().mockReturnValue({ statusCode: 200, body: { success: true } });
+      const handler = vi
+        .fn()
+        .mockReturnValue({ statusCode: 200, body: { success: true } });
       router.get('/test', handler);
 
       const result = await router.handle(
@@ -46,7 +52,9 @@ describe('Router', () => {
     });
 
     test('It should register POST routes', async () => {
-      const handler = vi.fn().mockReturnValue({ statusCode: 200, body: { success: true } });
+      const handler = vi
+        .fn()
+        .mockReturnValue({ statusCode: 200, body: { success: true } });
       router.post('/test', handler);
 
       mockReq.method = 'POST';
@@ -60,7 +68,9 @@ describe('Router', () => {
     });
 
     test('It should register PUT routes', async () => {
-      const handler = vi.fn().mockReturnValue({ statusCode: 200, body: { success: true } });
+      const handler = vi
+        .fn()
+        .mockReturnValue({ statusCode: 200, body: { success: true } });
       router.put('/test', handler);
 
       mockReq.method = 'PUT';
@@ -74,7 +84,9 @@ describe('Router', () => {
     });
 
     test('It should register DELETE routes', async () => {
-      const handler = vi.fn().mockReturnValue({ statusCode: 200, body: { success: true } });
+      const handler = vi
+        .fn()
+        .mockReturnValue({ statusCode: 200, body: { success: true } });
       router.delete('/test', handler);
 
       mockReq.method = 'DELETE';
@@ -88,7 +100,9 @@ describe('Router', () => {
     });
 
     test('It should register PATCH routes', async () => {
-      const handler = vi.fn().mockReturnValue({ statusCode: 200, body: { success: true } });
+      const handler = vi
+        .fn()
+        .mockReturnValue({ statusCode: 200, body: { success: true } });
       router.patch('/test', handler);
 
       mockReq.method = 'PATCH';
@@ -102,7 +116,9 @@ describe('Router', () => {
     });
 
     test('It should register OPTIONS routes', async () => {
-      const handler = vi.fn().mockReturnValue({ statusCode: 200, body: { success: true } });
+      const handler = vi
+        .fn()
+        .mockReturnValue({ statusCode: 200, body: { success: true } });
       router.options('/test', handler);
 
       mockReq.method = 'OPTIONS';
@@ -117,7 +133,9 @@ describe('Router', () => {
 
     describe('Any method', () => {
       test('It should register a route that responds to any HTTP method', async () => {
-        const handler = vi.fn().mockReturnValue({ statusCode: 200, body: { success: true } });
+        const handler = vi
+          .fn()
+          .mockReturnValue({ statusCode: 200, body: { success: true } });
         router.any('/any-method', handler);
 
         const methods = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'];
@@ -126,7 +144,10 @@ describe('Router', () => {
           mockReq.method = method;
           mockReq.url = '/any-method';
 
-          await router.handle(mockReq as http.IncomingMessage, mockRes as http.ServerResponse);
+          await router.handle(
+            mockReq as http.IncomingMessage,
+            mockRes as http.ServerResponse
+          );
 
           expect(handler).toHaveBeenCalled();
           handler.mockClear();
@@ -135,7 +156,9 @@ describe('Router', () => {
 
       test('It should execute middleware with any() method', async () => {
         const middleware = vi.fn().mockImplementation((_ctx, next) => next());
-        const handler = vi.fn().mockReturnValue({ statusCode: 200, body: { success: true } });
+        const handler = vi
+          .fn()
+          .mockReturnValue({ statusCode: 200, body: { success: true } });
 
         router.any('/any-with-middleware', middleware, handler);
 
@@ -145,7 +168,10 @@ describe('Router', () => {
           mockReq.method = method;
           mockReq.url = '/any-with-middleware';
 
-          await router.handle(mockReq as http.IncomingMessage, mockRes as http.ServerResponse);
+          await router.handle(
+            mockReq as http.IncomingMessage,
+            mockRes as http.ServerResponse
+          );
 
           expect(middleware).toHaveBeenCalled();
           expect(handler).toHaveBeenCalled();
@@ -157,7 +183,9 @@ describe('Router', () => {
     });
 
     test('It should return null when no route matches', async () => {
-      const handler = vi.fn().mockReturnValue({ statusCode: 200, body: { success: true } });
+      const handler = vi
+        .fn()
+        .mockReturnValue({ statusCode: 200, body: { success: true } });
       router.get('/other-path', handler);
 
       mockReq.url = '/non-existent';
@@ -173,22 +201,34 @@ describe('Router', () => {
 
   describe('Path Matching', () => {
     test('It should match exact paths', async () => {
-      const handler = vi.fn().mockReturnValue({ statusCode: 200, body: { success: true } });
+      const handler = vi
+        .fn()
+        .mockReturnValue({ statusCode: 200, body: { success: true } });
       router.get('/exact-path', handler);
 
       mockReq.url = '/exact-path';
-      await router.handle(mockReq as http.IncomingMessage, mockRes as http.ServerResponse);
+      await router.handle(
+        mockReq as http.IncomingMessage,
+        mockRes as http.ServerResponse
+      );
 
       expect(handler).toHaveBeenCalled();
-      expect(handler).toHaveBeenCalledWith(expect.objectContaining({ path: '/exact-path' }));
+      expect(handler).toHaveBeenCalledWith(
+        expect.objectContaining({ path: '/exact-path' })
+      );
     });
 
     test('It should match paths with parameters', async () => {
-      const handler = vi.fn().mockReturnValue({ statusCode: 200, body: { success: true } });
+      const handler = vi
+        .fn()
+        .mockReturnValue({ statusCode: 200, body: { success: true } });
       router.get('/users/:id', handler);
 
       mockReq.url = '/users/123';
-      await router.handle(mockReq as http.IncomingMessage, mockRes as http.ServerResponse);
+      await router.handle(
+        mockReq as http.IncomingMessage,
+        mockRes as http.ServerResponse
+      );
 
       expect(handler).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -199,11 +239,16 @@ describe('Router', () => {
     });
 
     test('It should match paths with multiple parameters', async () => {
-      const handler = vi.fn().mockReturnValue({ statusCode: 200, body: { success: true } });
+      const handler = vi
+        .fn()
+        .mockReturnValue({ statusCode: 200, body: { success: true } });
       router.get('/users/:userId/posts/:postId', handler);
 
       mockReq.url = '/users/123/posts/456';
-      await router.handle(mockReq as http.IncomingMessage, mockRes as http.ServerResponse);
+      await router.handle(
+        mockReq as http.IncomingMessage,
+        mockRes as http.ServerResponse
+      );
 
       expect(handler).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -214,11 +259,16 @@ describe('Router', () => {
     });
 
     test('It should match paths with query parameters', async () => {
-      const handler = vi.fn().mockReturnValue({ statusCode: 200, body: { success: true } });
+      const handler = vi
+        .fn()
+        .mockReturnValue({ statusCode: 200, body: { success: true } });
       router.get('/search', handler);
 
       mockReq.url = '/search?q=test&limit=10';
-      await router.handle(mockReq as http.IncomingMessage, mockRes as http.ServerResponse);
+      await router.handle(
+        mockReq as http.IncomingMessage,
+        mockRes as http.ServerResponse
+      );
 
       expect(handler).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -229,15 +279,22 @@ describe('Router', () => {
     });
 
     test('It should match the correct method', async () => {
-      const getHandler = vi.fn().mockReturnValue({ statusCode: 200, body: { method: 'GET' } });
-      const postHandler = vi.fn().mockReturnValue({ statusCode: 200, body: { method: 'POST' } });
+      const getHandler = vi
+        .fn()
+        .mockReturnValue({ statusCode: 200, body: { method: 'GET' } });
+      const postHandler = vi
+        .fn()
+        .mockReturnValue({ statusCode: 200, body: { method: 'POST' } });
 
       router.get('/method-test', getHandler);
       router.post('/method-test', postHandler);
 
       mockReq.method = 'GET';
       mockReq.url = '/method-test';
-      await router.handle(mockReq as http.IncomingMessage, mockRes as http.ServerResponse);
+      await router.handle(
+        mockReq as http.IncomingMessage,
+        mockRes as http.ServerResponse
+      );
 
       expect(getHandler).toHaveBeenCalled();
       expect(postHandler).not.toHaveBeenCalled();
@@ -247,7 +304,10 @@ describe('Router', () => {
 
       mockReq.method = 'POST';
       mockReq.url = '/method-test';
-      await router.handle(mockReq as http.IncomingMessage, mockRes as http.ServerResponse);
+      await router.handle(
+        mockReq as http.IncomingMessage,
+        mockRes as http.ServerResponse
+      );
 
       expect(getHandler).not.toHaveBeenCalled();
       expect(postHandler).toHaveBeenCalled();
@@ -255,11 +315,16 @@ describe('Router', () => {
 
     describe('Wildcard pattern matching', () => {
       test('It should match wildcard paths', async () => {
-        const handler = vi.fn().mockReturnValue({ statusCode: 200, body: { success: true } });
+        const handler = vi
+          .fn()
+          .mockReturnValue({ statusCode: 200, body: { success: true } });
         router.get('/api/files/*', handler);
 
         mockReq.url = '/api/files/documents/report.pdf';
-        await router.handle(mockReq as http.IncomingMessage, mockRes as http.ServerResponse);
+        await router.handle(
+          mockReq as http.IncomingMessage,
+          mockRes as http.ServerResponse
+        );
 
         expect(handler).toHaveBeenCalledWith(
           expect.objectContaining({
@@ -270,11 +335,16 @@ describe('Router', () => {
       });
 
       test('It should match the exact wildcard path', async () => {
-        const handler = vi.fn().mockReturnValue({ statusCode: 200, body: { success: true } });
+        const handler = vi
+          .fn()
+          .mockReturnValue({ statusCode: 200, body: { success: true } });
         router.get('/api/resources/*', handler);
 
         mockReq.url = '/api/resources/';
-        await router.handle(mockReq as http.IncomingMessage, mockRes as http.ServerResponse);
+        await router.handle(
+          mockReq as http.IncomingMessage,
+          mockRes as http.ServerResponse
+        );
 
         expect(handler).toHaveBeenCalledWith(
           expect.objectContaining({
@@ -285,7 +355,10 @@ describe('Router', () => {
 
         // Also test without trailing slash
         mockReq.url = '/api/resources';
-        await router.handle(mockReq as http.IncomingMessage, mockRes as http.ServerResponse);
+        await router.handle(
+          mockReq as http.IncomingMessage,
+          mockRes as http.ServerResponse
+        );
 
         expect(handler).toHaveBeenCalledWith(
           expect.objectContaining({
@@ -307,7 +380,10 @@ describe('Router', () => {
       });
 
       mockReq.url = '/helpers-test';
-      return router.handle(mockReq as http.IncomingMessage, mockRes as http.ServerResponse);
+      return router.handle(
+        mockReq as http.IncomingMessage,
+        mockRes as http.ServerResponse
+      );
     });
 
     test('It should provide text helper', () => {
@@ -371,13 +447,18 @@ describe('Router', () => {
   describe('Middleware Processing', () => {
     test('It should execute global middleware', async () => {
       const middleware = vi.fn().mockImplementation((_ctx, next) => next());
-      const handler = vi.fn().mockReturnValue({ statusCode: 200, body: { success: true } });
+      const handler = vi
+        .fn()
+        .mockReturnValue({ statusCode: 200, body: { success: true } });
 
       router.use(middleware);
       router.get('/middleware-test', handler);
 
       mockReq.url = '/middleware-test';
-      await router.handle(mockReq as http.IncomingMessage, mockRes as http.ServerResponse);
+      await router.handle(
+        mockReq as http.IncomingMessage,
+        mockRes as http.ServerResponse
+      );
 
       expect(middleware).toHaveBeenCalled();
       expect(handler).toHaveBeenCalled();
@@ -385,12 +466,17 @@ describe('Router', () => {
 
     test('It should execute route-specific middleware', async () => {
       const middleware = vi.fn().mockImplementation((_ctx, next) => next());
-      const handler = vi.fn().mockReturnValue({ statusCode: 200, body: { success: true } });
+      const handler = vi
+        .fn()
+        .mockReturnValue({ statusCode: 200, body: { success: true } });
 
       router.get('/route-middleware', middleware, handler);
 
       mockReq.url = '/route-middleware';
-      await router.handle(mockReq as http.IncomingMessage, mockRes as http.ServerResponse);
+      await router.handle(
+        mockReq as http.IncomingMessage,
+        mockRes as http.ServerResponse
+      );
 
       expect(middleware).toHaveBeenCalled();
       expect(handler).toHaveBeenCalled();
@@ -420,10 +506,18 @@ describe('Router', () => {
       });
 
       router.use(globalMiddleware);
-      router.get('/middleware-order', routeMiddleware1, routeMiddleware2, handler);
+      router.get(
+        '/middleware-order',
+        routeMiddleware1,
+        routeMiddleware2,
+        handler
+      );
 
       mockReq.url = '/middleware-order';
-      await router.handle(mockReq as http.IncomingMessage, mockRes as http.ServerResponse);
+      await router.handle(
+        mockReq as http.IncomingMessage,
+        mockRes as http.ServerResponse
+      );
 
       expect(executionOrder).toEqual(['global', 'route1', 'route2', 'handler']);
     });
@@ -458,7 +552,9 @@ describe('Router', () => {
         return { statusCode: 401, body: { error: 'Unauthorized' } };
       };
 
-      const handler = vi.fn().mockReturnValue({ statusCode: 200, body: { success: true } });
+      const handler = vi
+        .fn()
+        .mockReturnValue({ statusCode: 200, body: { success: true } });
 
       router.get('/short-circuit', middleware, handler);
 
@@ -469,7 +565,10 @@ describe('Router', () => {
       );
 
       expect(handler).not.toHaveBeenCalled();
-      expect(result).toEqual({ statusCode: 401, body: { error: 'Unauthorized' } });
+      expect(result).toEqual({
+        statusCode: 401,
+        body: { error: 'Unauthorized' }
+      });
     });
   });
 
@@ -483,7 +582,10 @@ describe('Router', () => {
 
       mockReq.url = '/error-path';
       await expect(
-        router.handle(mockReq as http.IncomingMessage, mockRes as http.ServerResponse)
+        router.handle(
+          mockReq as http.IncomingMessage,
+          mockRes as http.ServerResponse
+        )
       ).rejects.toThrow('Test error');
     });
 
@@ -492,13 +594,18 @@ describe('Router', () => {
         throw new Error('Middleware error');
       };
 
-      const handler = vi.fn().mockReturnValue({ statusCode: 200, body: { success: true } });
+      const handler = vi
+        .fn()
+        .mockReturnValue({ statusCode: 200, body: { success: true } });
 
       router.get('/middleware-error', middleware, handler);
 
       mockReq.url = '/middleware-error';
       await expect(
-        router.handle(mockReq as http.IncomingMessage, mockRes as http.ServerResponse)
+        router.handle(
+          mockReq as http.IncomingMessage,
+          mockRes as http.ServerResponse
+        )
       ).rejects.toThrow('Middleware error');
     });
 
@@ -511,18 +618,26 @@ describe('Router', () => {
 
       mockReq.url = '/async-error';
       await expect(
-        router.handle(mockReq as http.IncomingMessage, mockRes as http.ServerResponse)
+        router.handle(
+          mockReq as http.IncomingMessage,
+          mockRes as http.ServerResponse
+        )
       ).rejects.toThrow('Async error');
     });
   });
 
   describe('Path Pattern Matching', () => {
     test('It should match paths with parameters in different positions', async () => {
-      const handler = vi.fn().mockReturnValue({ statusCode: 200, body: { success: true } });
+      const handler = vi
+        .fn()
+        .mockReturnValue({ statusCode: 200, body: { success: true } });
       router.get('/:category/items/:id', handler);
 
       mockReq.url = '/electronics/items/123';
-      await router.handle(mockReq as http.IncomingMessage, mockRes as http.ServerResponse);
+      await router.handle(
+        mockReq as http.IncomingMessage,
+        mockRes as http.ServerResponse
+      );
 
       expect(handler).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -532,11 +647,16 @@ describe('Router', () => {
     });
 
     test('It should handle paths with both parameters and query string', async () => {
-      const handler = vi.fn().mockReturnValue({ statusCode: 200, body: { success: true } });
+      const handler = vi
+        .fn()
+        .mockReturnValue({ statusCode: 200, body: { success: true } });
       router.get('/products/:id', handler);
 
       mockReq.url = '/products/123?color=red&size=large';
-      await router.handle(mockReq as http.IncomingMessage, mockRes as http.ServerResponse);
+      await router.handle(
+        mockReq as http.IncomingMessage,
+        mockRes as http.ServerResponse
+      );
 
       expect(handler).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -550,7 +670,9 @@ describe('Router', () => {
       const specificHandler = vi
         .fn()
         .mockReturnValue({ statusCode: 200, body: { route: 'specific' } });
-      const paramHandler = vi.fn().mockReturnValue({ statusCode: 200, body: { route: 'param' } });
+      const paramHandler = vi
+        .fn()
+        .mockReturnValue({ statusCode: 200, body: { route: 'param' } });
 
       router.get('/:any', paramHandler);
       router.get('/specific', specificHandler);

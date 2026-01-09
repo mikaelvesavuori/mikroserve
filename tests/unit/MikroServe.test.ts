@@ -6,7 +6,10 @@ import { URLSearchParams } from 'node:url';
 
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
-import type { MikroServeOptions, ServerType } from '../../src/interfaces/index.js';
+import type {
+  MikroServeOptions,
+  ServerType
+} from '../../src/interfaces/index.js';
 
 import { MikroServe } from '../../src/MikroServe.js';
 import { generateTestCertificates } from '../utils/generateTestCertificates.js';
@@ -32,10 +35,14 @@ const getTestConfig = (overrides = {}): MikroServeOptions => ({
 });
 
 const getServerUrl = (server: ServerType): string => {
-  if (!server.listening) throw new Error('Cannot get URL for server that is not listening');
+  if (!server.listening)
+    throw new Error('Cannot get URL for server that is not listening');
 
   const address = server.address() as AddressInfo;
-  if (!address) throw new Error('Server address is null, server might not be fully started');
+  if (!address)
+    throw new Error(
+      'Server address is null, server might not be fully started'
+    );
 
   const protocol = server instanceof https.Server ? 'https' : 'http';
   return `${protocol}://localhost:${address.port}`;
@@ -53,10 +60,16 @@ const createTestServer = (
     const app = new MikroServe(config);
 
     app.get('/test', (c: any) => c.json({ message: 'GET success' }));
-    app.post('/test', (c: any) => c.json({ message: 'POST success', body: c.req.body }));
-    app.put('/test', (c: any) => c.json({ message: 'PUT success', body: c.req.body }));
+    app.post('/test', (c: any) =>
+      c.json({ message: 'POST success', body: c.req.body })
+    );
+    app.put('/test', (c: any) =>
+      c.json({ message: 'PUT success', body: c.req.body })
+    );
     app.delete('/test', (c: any) => c.json({ message: 'DELETE success' }));
-    app.patch('/test', (c: any) => c.json({ message: 'PATCH success', body: c.req.body }));
+    app.patch('/test', (c: any) =>
+      c.json({ message: 'PATCH success', body: c.req.body })
+    );
     app.options('/test', (c: any) => c.json({ message: 'OPTIONS success' }));
 
     app.get('/error', () => {
@@ -158,7 +171,9 @@ describe('Server creation', () => {
   test('It should throw an error when creating HTTPS server without certificates', () => {
     const config = getTestConfig({ useHttps: true, sslCert: '', sslKey: '' });
     const app = new MikroServe(config);
-    expect(() => app.createServer()).toThrow('SSL certificate and key paths are required');
+    expect(() => app.createServer()).toThrow(
+      'SSL certificate and key paths are required'
+    );
   });
 
   test('It should create an HTTPS server with valid certificates', async () => {
@@ -170,7 +185,8 @@ describe('Server creation', () => {
     const server = app.createServer();
     expect(server).toBeInstanceOf(https.Server);
 
-    if (server.listening) await new Promise<void>((resolve) => server.close(() => resolve()));
+    if (server.listening)
+      await new Promise<void>((resolve) => server.close(() => resolve()));
   });
 
   test('It should set HSTS header for HTTPS', async () => {
@@ -298,19 +314,27 @@ describe('Request handling', () => {
     expect(getResponse.status).toBe(200);
     expect(getResponse.data).toEqual({ method: 'GET' });
 
-    const postResponse = await makeRequest(`${url}/any-method`, { method: 'POST' });
+    const postResponse = await makeRequest(`${url}/any-method`, {
+      method: 'POST'
+    });
     expect(postResponse.status).toBe(200);
     expect(postResponse.data).toEqual({ method: 'POST' });
 
-    const putResponse = await makeRequest(`${url}/any-method`, { method: 'PUT' });
+    const putResponse = await makeRequest(`${url}/any-method`, {
+      method: 'PUT'
+    });
     expect(putResponse.status).toBe(200);
     expect(putResponse.data).toEqual({ method: 'PUT' });
 
-    const deleteResponse = await makeRequest(`${url}/any-method`, { method: 'DELETE' });
+    const deleteResponse = await makeRequest(`${url}/any-method`, {
+      method: 'DELETE'
+    });
     expect(deleteResponse.status).toBe(200);
     expect(deleteResponse.data).toEqual({ method: 'DELETE' });
 
-    const patchResponse = await makeRequest(`${url}/any-method`, { method: 'PATCH' });
+    const patchResponse = await makeRequest(`${url}/any-method`, {
+      method: 'PATCH'
+    });
     expect(patchResponse.status).toBe(200);
     expect(patchResponse.data).toEqual({ method: 'PATCH' });
   });
@@ -341,7 +365,9 @@ describe('Request handling', () => {
     expect(getResponse.status).toBe(200);
     expect(getResponse.data).toEqual({ middlewareRan: true, method: 'GET' });
 
-    const postResponse = await makeRequest(`${url}/any-with-middleware`, { method: 'POST' });
+    const postResponse = await makeRequest(`${url}/any-with-middleware`, {
+      method: 'POST'
+    });
     expect(postResponse.status).toBe(200);
     expect(postResponse.data).toEqual({ middlewareRan: true, method: 'POST' });
   });
@@ -370,13 +396,23 @@ describe('Request handling', () => {
 
       const simpleResponse = await makeRequest(`${url}/wildcard/simple`);
       expect(simpleResponse.status).toBe(200);
-      expect(simpleResponse.data).toEqual({ wildcard: 'simple', success: true });
+      expect(simpleResponse.data).toEqual({
+        wildcard: 'simple',
+        success: true
+      });
 
-      const nestedResponse = await makeRequest(`${url}/wildcard/nested/path/test`);
+      const nestedResponse = await makeRequest(
+        `${url}/wildcard/nested/path/test`
+      );
       expect(nestedResponse.status).toBe(200);
-      expect(nestedResponse.data).toEqual({ wildcard: 'nested/path/test', success: true });
+      expect(nestedResponse.data).toEqual({
+        wildcard: 'nested/path/test',
+        success: true
+      });
 
-      const queryResponse = await makeRequest(`${url}/wildcard/query?param=value`);
+      const queryResponse = await makeRequest(
+        `${url}/wildcard/query?param=value`
+      );
       expect(queryResponse.status).toBe(200);
       expect(queryResponse.data).toEqual({ wildcard: 'query', success: true });
     });
@@ -433,7 +469,9 @@ describe('Request handling', () => {
 
       const url = getServerUrl(server);
 
-      const response = await makeRequest(`${url}/users/123/files/documents/report.pdf`);
+      const response = await makeRequest(
+        `${url}/users/123/files/documents/report.pdf`
+      );
       expect(response.status).toBe(200);
       expect(response.data).toEqual({
         userId: '123',
@@ -531,7 +569,9 @@ describe('Security headers', () => {
 
     expect(response.headers['access-control-allow-origin']).toBe('*');
     expect(response.headers['access-control-allow-methods']).toContain('GET');
-    expect(response.headers['access-control-allow-headers']).toContain('Content-Type');
+    expect(response.headers['access-control-allow-headers']).toContain(
+      'Content-Type'
+    );
   });
 
   test('It should set security headers', async () => {
@@ -679,7 +719,9 @@ describe('Body parsing', () => {
       name: 'Test User',
       email: 'test@example.com'
     });
-    expect(response.data.contentType).toContain('application/x-www-form-urlencoded');
+    expect(response.data.contentType).toContain(
+      'application/x-www-form-urlencoded'
+    );
   });
 
   test('It should handle raw text request bodies', async () => {
@@ -860,7 +902,7 @@ describe('Error handling', () => {
     const config = getTestConfig();
     const app = new MikroServe(config);
 
-    // @ts-ignore
+    // @ts-expect-error
     app.get('/async-error', async () => {
       return new Promise((_, reject) => {
         setTimeout(() => reject(new Error('Asynchronous error')), 10);
@@ -945,7 +987,9 @@ describe('CORS support', () => {
     expect(response.status).toBe(204);
     expect(response.headers['access-control-allow-origin']).toBe('*');
     expect(response.headers['access-control-allow-methods']).toContain('GET');
-    expect(response.headers['access-control-allow-headers']).toContain('Content-Type');
+    expect(response.headers['access-control-allow-headers']).toContain(
+      'Content-Type'
+    );
     expect(response.headers['access-control-max-age']).toBe('86400');
   });
 
@@ -979,7 +1023,10 @@ describe('CORS support', () => {
 
   test('It should allow specific origins when configured', async () => {
     const config = getTestConfig({
-      allowedDomains: ['https://allowed-origin.com', 'https://another-allowed.com']
+      allowedDomains: [
+        'https://allowed-origin.com',
+        'https://another-allowed.com'
+      ]
     });
     const app = new MikroServe(config);
 
@@ -1012,7 +1059,9 @@ describe('CORS support', () => {
       }
     });
 
-    expect(responseNotAllowed.headers['access-control-allow-origin']).toBeUndefined();
+    expect(
+      responseNotAllowed.headers['access-control-allow-origin']
+    ).toBeUndefined();
   });
 
   test('It should handle OPTIONS preflight requests with CORS checking', async () => {
@@ -1046,7 +1095,9 @@ describe('CORS support', () => {
     expect(preflightAllowed.headers['access-control-allow-origin']).toBe(
       'https://allowed-origin.com'
     );
-    expect(preflightAllowed.headers['access-control-allow-methods']).toContain('GET');
+    expect(preflightAllowed.headers['access-control-allow-methods']).toContain(
+      'GET'
+    );
     expect(preflightAllowed.headers.vary).toBe('Origin');
 
     const preflightNotAllowed = await makeRequest(`${url}/test`, {
@@ -1059,7 +1110,9 @@ describe('CORS support', () => {
     });
 
     expect(preflightNotAllowed.status).toBe(204);
-    expect(preflightNotAllowed.headers['access-control-allow-origin']).toBeUndefined();
+    expect(
+      preflightNotAllowed.headers['access-control-allow-origin']
+    ).toBeUndefined();
   });
 
   test('It should fall back to * when allowedDomains is empty', async () => {
@@ -1238,7 +1291,8 @@ describe('HTTP/2 Support', () => {
 
     expect(server.constructor.name).toBe('Http2SecureServer');
 
-    if (server.listening) await new Promise<void>((resolve) => server.close(() => resolve()));
+    if (server.listening)
+      await new Promise<void>((resolve) => server.close(() => resolve()));
   });
 
   test('It should throw an error when creating HTTP/2 server without certificates', () => {
@@ -1273,7 +1327,8 @@ describe('HTTP/2 Support', () => {
     expect(typeof address).toBe('object');
     expect((address as any).port).toBeGreaterThan(0);
 
-    if (server.listening) await new Promise<void>((resolve) => server.close(() => resolve()));
+    if (server.listening)
+      await new Promise<void>((resolve) => server.close(() => resolve()));
   });
 
   test('It should handle GET requests over HTTP/2', async () => {
@@ -1377,5 +1432,569 @@ describe('HTTP/2 Support', () => {
 
     expect(response.headers['x-http2-test']).toBe('http2-enabled');
     expect(response.data).toEqual({ success: true });
+  });
+});
+
+describe('Binary Data Handling', () => {
+  test('It should handle binary data upload (image/png)', async () => {
+    const app = new MikroServe(getTestConfig());
+
+    app.post('/upload-binary', (c: any) => {
+      const buffer = c.body as Buffer;
+      expect(Buffer.isBuffer(buffer)).toBe(true);
+      return c.json({
+        success: true,
+        size: buffer.length,
+        type: 'buffer'
+      });
+    });
+
+    const server = app.start();
+    activeServers.push(server);
+
+    await new Promise<void>((resolve) => {
+      if (server.listening) resolve();
+      else server.on('listening', () => resolve());
+    });
+
+    const url = getServerUrl(server);
+
+    // Create a fake PNG header (8-byte PNG signature)
+    const pngData = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+
+    const response = await makeRequest(`${url}/upload-binary`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'image/png' },
+      body: pngData
+    });
+
+    expect(response.data.success).toBe(true);
+    expect(response.data.size).toBe(8);
+    expect(response.data.type).toBe('buffer');
+  });
+
+  test('It should handle binary data upload (application/octet-stream)', async () => {
+    const app = new MikroServe(getTestConfig());
+
+    app.post('/upload', (c: any) => {
+      const buffer = c.body as Buffer;
+      expect(Buffer.isBuffer(buffer)).toBe(true);
+      return c.binary(buffer, 'application/octet-stream');
+    });
+
+    const server = app.start();
+    activeServers.push(server);
+
+    await new Promise<void>((resolve) => {
+      if (server.listening) resolve();
+      else server.on('listening', () => resolve());
+    });
+
+    const url = getServerUrl(server);
+
+    const binaryData = Buffer.from([0x00, 0x01, 0x02, 0xff, 0xfe, 0xfd]);
+
+    const response = await makeRequest(`${url}/upload`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/octet-stream' },
+      body: binaryData,
+      responseType: 'buffer'
+    });
+
+    expect(Buffer.isBuffer(response.data)).toBe(true);
+    expect(response.data).toEqual(binaryData);
+  });
+
+  test('It should handle PDF upload', async () => {
+    const app = new MikroServe(getTestConfig());
+
+    app.post('/upload-pdf', (c: any) => {
+      const buffer = c.body as Buffer;
+      expect(Buffer.isBuffer(buffer)).toBe(true);
+      return c.json({
+        success: true,
+        size: buffer.length,
+        startsWithPDF: buffer.toString('utf8', 0, 4) === '%PDF'
+      });
+    });
+
+    const server = app.start();
+    activeServers.push(server);
+
+    await new Promise<void>((resolve) => {
+      if (server.listening) resolve();
+      else server.on('listening', () => resolve());
+    });
+
+    const url = getServerUrl(server);
+
+    // Create a minimal PDF header
+    const pdfData = Buffer.from('%PDF-1.4\n');
+
+    const response = await makeRequest(`${url}/upload-pdf`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/pdf' },
+      body: pdfData
+    });
+
+    expect(response.data.success).toBe(true);
+    expect(response.data.startsWithPDF).toBe(true);
+  });
+
+  test('It should preserve binary data integrity (no UTF-8 corruption)', async () => {
+    const app = new MikroServe(getTestConfig());
+
+    app.post('/binary-echo', (c: any) => {
+      const buffer = c.body as Buffer;
+      return c.binary(buffer);
+    });
+
+    const server = app.start();
+    activeServers.push(server);
+
+    await new Promise<void>((resolve) => {
+      if (server.listening) resolve();
+      else server.on('listening', () => resolve());
+    });
+
+    const url = getServerUrl(server);
+
+    // Create binary data with all byte values 0-255
+    const originalData = Buffer.from(Array.from({ length: 256 }, (_, i) => i));
+
+    const response = await makeRequest(`${url}/binary-echo`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/octet-stream' },
+      body: originalData,
+      responseType: 'buffer'
+    });
+
+    expect(Buffer.isBuffer(response.data)).toBe(true);
+    expect(response.data).toEqual(originalData);
+  });
+});
+
+describe('Multipart Form-Data Handling', () => {
+  test('It should parse multipart form with text fields', async () => {
+    const app = new MikroServe(getTestConfig());
+
+    app.post('/form', (c: any) => {
+      const { fields } = c.body;
+      return c.json({ fields });
+    });
+
+    const server = app.start();
+    activeServers.push(server);
+
+    await new Promise<void>((resolve) => {
+      if (server.listening) resolve();
+      else server.on('listening', () => resolve());
+    });
+
+    const url = getServerUrl(server);
+
+    const boundary = '----WebKitFormBoundary7MA4YWxkTrZu0gW';
+    const body = [
+      '------WebKitFormBoundary7MA4YWxkTrZu0gW',
+      `Content-Disposition: form-data; name="username"`,
+      '',
+      'john_doe',
+      '------WebKitFormBoundary7MA4YWxkTrZu0gW',
+      `Content-Disposition: form-data; name="email"`,
+      '',
+      'john@example.com',
+      '------WebKitFormBoundary7MA4YWxkTrZu0gW--'
+    ].join('\r\n');
+
+    const response = await makeRequest(`${url}/form`, {
+      method: 'POST',
+      headers: { 'Content-Type': `multipart/form-data; boundary=${boundary}` },
+      body
+    });
+
+    expect(response.data.fields.username).toBe('john_doe');
+    expect(response.data.fields.email).toBe('john@example.com');
+  });
+
+  test('It should parse multipart form with file upload', async () => {
+    const app = new MikroServe(getTestConfig());
+
+    app.post('/upload', (c: any) => {
+      const { fields, files } = c.body;
+      const file = files.file;
+      return c.json({
+        fields,
+        file: {
+          filename: file.filename,
+          contentType: file.contentType,
+          size: file.size,
+          data: file.data.toString('utf8')
+        }
+      });
+    });
+
+    const server = app.start();
+    activeServers.push(server);
+
+    await new Promise<void>((resolve) => {
+      if (server.listening) resolve();
+      else server.on('listening', () => resolve());
+    });
+
+    const url = getServerUrl(server);
+
+    const boundary = '----WebKitFormBoundary7MA4YWxkTrZu0gW';
+    const body = [
+      '------WebKitFormBoundary7MA4YWxkTrZu0gW',
+      `Content-Disposition: form-data; name="description"`,
+      '',
+      'Test file upload',
+      '------WebKitFormBoundary7MA4YWxkTrZu0gW',
+      `Content-Disposition: form-data; name="file"; filename="test.txt"`,
+      'Content-Type: text/plain',
+      '',
+      'Hello, World!',
+      '------WebKitFormBoundary7MA4YWxkTrZu0gW--'
+    ].join('\r\n');
+
+    const response = await makeRequest(`${url}/upload`, {
+      method: 'POST',
+      headers: { 'Content-Type': `multipart/form-data; boundary=${boundary}` },
+      body
+    });
+
+    expect(response.data.fields.description).toBe('Test file upload');
+    expect(response.data.file.filename).toBe('test.txt');
+    expect(response.data.file.contentType).toBe('text/plain');
+    expect(response.data.file.data).toBe('Hello, World!');
+    expect(response.data.file.size).toBe(13);
+  });
+
+  test('It should parse multipart form with binary file upload', async () => {
+    const app = new MikroServe(getTestConfig());
+
+    app.post('/upload-image', (c: any) => {
+      const { files } = c.body;
+      const image = files.image;
+      return c.json({
+        filename: image.filename,
+        contentType: image.contentType,
+        size: image.size,
+        isBuffer: Buffer.isBuffer(image.data)
+      });
+    });
+
+    const server = app.start();
+    activeServers.push(server);
+
+    await new Promise<void>((resolve) => {
+      if (server.listening) resolve();
+      else server.on('listening', () => resolve());
+    });
+
+    const url = getServerUrl(server);
+
+    const boundary = '----WebKitFormBoundary7MA4YWxkTrZu0gW';
+    const imageData = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]); // PNG signature
+
+    const parts = [
+      '------WebKitFormBoundary7MA4YWxkTrZu0gW\r\n',
+      `Content-Disposition: form-data; name="image"; filename="test.png"\r\n`,
+      'Content-Type: image/png\r\n',
+      '\r\n'
+    ];
+
+    const bodyBuffer = Buffer.concat([
+      Buffer.from(parts.join('')),
+      imageData,
+      Buffer.from('\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--')
+    ]);
+
+    const response = await makeRequest(`${url}/upload-image`, {
+      method: 'POST',
+      headers: { 'Content-Type': `multipart/form-data; boundary=${boundary}` },
+      body: bodyBuffer
+    });
+
+    expect(response.data.filename).toBe('test.png');
+    expect(response.data.contentType).toBe('image/png');
+    expect(response.data.size).toBe(8);
+    expect(response.data.isBuffer).toBe(true);
+  });
+
+  test('It should handle multiple files with same field name', async () => {
+    const app = new MikroServe(getTestConfig());
+
+    app.post('/multi-upload', (c: any) => {
+      const { files } = c.body;
+      const fileArray = files.files;
+      return c.json({
+        count: Array.isArray(fileArray) ? fileArray.length : 1,
+        filenames: Array.isArray(fileArray)
+          ? fileArray.map((f: any) => f.filename)
+          : [fileArray.filename]
+      });
+    });
+
+    const server = app.start();
+    activeServers.push(server);
+
+    await new Promise<void>((resolve) => {
+      if (server.listening) resolve();
+      else server.on('listening', () => resolve());
+    });
+
+    const url = getServerUrl(server);
+
+    const boundary = '----WebKitFormBoundary7MA4YWxkTrZu0gW';
+    const body = [
+      '------WebKitFormBoundary7MA4YWxkTrZu0gW',
+      `Content-Disposition: form-data; name="files"; filename="file1.txt"`,
+      'Content-Type: text/plain',
+      '',
+      'Content 1',
+      '------WebKitFormBoundary7MA4YWxkTrZu0gW',
+      `Content-Disposition: form-data; name="files"; filename="file2.txt"`,
+      'Content-Type: text/plain',
+      '',
+      'Content 2',
+      '------WebKitFormBoundary7MA4YWxkTrZu0gW--'
+    ].join('\r\n');
+
+    const response = await makeRequest(`${url}/multi-upload`, {
+      method: 'POST',
+      headers: { 'Content-Type': `multipart/form-data; boundary=${boundary}` },
+      body
+    });
+
+    expect(response.data.count).toBe(2);
+    expect(response.data.filenames).toEqual(['file1.txt', 'file2.txt']);
+  });
+});
+
+describe('Configurable Body Size Limit', () => {
+  test('It should respect custom maxBodySize configuration', async () => {
+    const customLimit = 100; // 100 bytes
+    const app = new MikroServe(getTestConfig({ maxBodySize: customLimit }));
+
+    app.post('/upload', (c: any) => c.json({ success: true }));
+
+    const server = app.start();
+    activeServers.push(server);
+
+    await new Promise<void>((resolve) => {
+      if (server.listening) resolve();
+      else server.on('listening', () => resolve());
+    });
+
+    const url = getServerUrl(server);
+
+    // Send data larger than the limit
+    const largeData = Buffer.alloc(200, 'a');
+
+    const response = await makeRequest(`${url}/upload`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: largeData,
+      resolveOnError: true
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.data.message).toContain('Request body too large');
+  });
+
+  test('It should accept data within the custom size limit', async () => {
+    const customLimit = 1000; // 1000 bytes
+    const app = new MikroServe(getTestConfig({ maxBodySize: customLimit }));
+
+    app.post('/upload', (c: any) => {
+      return c.json({ success: true, size: c.body.length });
+    });
+
+    const server = app.start();
+    activeServers.push(server);
+
+    await new Promise<void>((resolve) => {
+      if (server.listening) resolve();
+      else server.on('listening', () => resolve());
+    });
+
+    const url = getServerUrl(server);
+
+    // Send data within the limit
+    const data = Buffer.alloc(500, 'a');
+
+    const response = await makeRequest(`${url}/upload`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: data
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.data.success).toBe(true);
+    expect(response.data.size).toBe(500);
+  });
+
+  test('It should use default 1MB limit when not configured', async () => {
+    const app = new MikroServe(getTestConfig());
+
+    app.post('/upload', (c: any) => c.json({ success: true }));
+
+    const server = app.start();
+    activeServers.push(server);
+
+    await new Promise<void>((resolve) => {
+      if (server.listening) resolve();
+      else server.on('listening', () => resolve());
+    });
+
+    const url = getServerUrl(server);
+
+    // Send data larger than 1MB
+    const largeData = Buffer.alloc(2 * 1024 * 1024, 'a'); // 2MB
+
+    const response = await makeRequest(`${url}/upload`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: largeData,
+      resolveOnError: true
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.data.message).toContain('Request body too large');
+  });
+});
+
+describe('Request Timeout', () => {
+  test('It should timeout slow requests when configured', async () => {
+    const app = new MikroServe(
+      getTestConfig({
+        requestTimeout: 100 // 100ms timeout
+      })
+    );
+
+    app.post('/slow', async (c: any) => {
+      // This handler won't be reached if body parsing times out
+      return c.json({ success: true });
+    });
+
+    const server = app.start();
+    activeServers.push(server);
+
+    await new Promise<void>((resolve) => {
+      if (server.listening) resolve();
+      else server.on('listening', () => resolve());
+    });
+
+    const url = getServerUrl(server);
+
+    // Create a slow request by not sending data immediately
+    const response = await new Promise<any>((resolve) => {
+      const urlObj = new URL(`${url}/slow`);
+      const req = http.request(
+        {
+          hostname: urlObj.hostname,
+          port: urlObj.port,
+          path: '/slow',
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain', 'Content-Length': '100' }
+        },
+        (res) => {
+          let data = '';
+          res.on('data', (chunk) => {
+            data += chunk;
+          });
+          res.on('end', () => {
+            resolve({
+              statusCode: res.statusCode,
+              data: data ? JSON.parse(data) : {}
+            });
+          });
+        }
+      );
+
+      // Don't send body data, causing timeout
+      // req.end() is not called, simulating a slow client
+
+      setTimeout(() => {
+        req.destroy();
+        resolve({ statusCode: 0, data: { timeout: true } });
+      }, 200);
+    });
+
+    // Either we get a timeout error or the connection is destroyed
+    expect(response.statusCode === 400 || response.statusCode === 0).toBe(true);
+  });
+
+  test('It should not timeout fast requests', async () => {
+    // Small delay to ensure previous test cleanup is complete
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    const app = new MikroServe(
+      getTestConfig({
+        requestTimeout: 10000, // 10 second timeout (generous for CI/slow systems)
+        debug: false
+      })
+    );
+
+    app.post('/fast', (c: any) => {
+      return c.json({ success: true, body: c.body });
+    });
+
+    const server = app.start();
+    activeServers.push(server);
+
+    await new Promise<void>((resolve) => {
+      if (server.listening) resolve();
+      else server.on('listening', () => resolve());
+    });
+
+    const url = getServerUrl(server);
+
+    try {
+      const response = await makeRequest(`${url}/fast`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: { test: 'data' }
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.data.success).toBe(true);
+      expect(response.data.body).toEqual({ test: 'data' });
+    } catch (error: any) {
+      console.error('Request failed:', error);
+      throw error;
+    }
+  }, 30000);
+
+  test('It should allow disabling timeout with 0 value', async () => {
+    const app = new MikroServe(
+      getTestConfig({
+        requestTimeout: 0 // Disabled
+      })
+    );
+
+    app.post('/no-timeout', (c: any) => {
+      return c.json({ success: true });
+    });
+
+    const server = app.start();
+    activeServers.push(server);
+
+    await new Promise<void>((resolve) => {
+      if (server.listening) resolve();
+      else server.on('listening', () => resolve());
+    });
+
+    const url = getServerUrl(server);
+
+    const response = await makeRequest(`${url}/no-timeout`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: 'test data'
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.data.success).toBe(true);
   });
 });

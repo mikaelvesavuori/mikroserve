@@ -10,6 +10,8 @@ export const configDefaults = () => {
     sslKey: '',
     sslCa: '',
     debug: getTruthyValue(process.env.DEBUG) || false,
+    maxBodySize: 1024 * 1024, // 1MB
+    requestTimeout: 30000, // 30 seconds
     rateLimit: {
       enabled: true,
       requestsPerMinute: 100
@@ -30,6 +32,8 @@ export const getDefaultConfig = () => {
     sslKey: defaults.sslKey,
     sslCa: defaults.sslCa,
     debug: defaults.debug,
+    maxBodySize: defaults.maxBodySize,
+    requestTimeout: defaults.requestTimeout,
     rateLimit: {
       enabled: defaults.rateLimit.enabled,
       requestsPerMinute: defaults.rateLimit.requestsPerMinute

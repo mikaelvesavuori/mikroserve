@@ -87,7 +87,9 @@ describe('RateLimiter', () => {
         expect(limiter.isAllowed(undefined as unknown as string)).toBe(true);
       }
       expect(limiter.isAllowed(undefined as unknown as string)).toBe(false);
-      expect(limiter.getRemainingRequests(undefined as unknown as string)).toBe(0);
+      expect(limiter.getRemainingRequests(undefined as unknown as string)).toBe(
+        0
+      );
     });
   });
 
@@ -134,14 +136,14 @@ describe('RateLimiter', () => {
 
       const deleteSpyMap = new Map();
       const deleteSpy = vi.spyOn(deleteSpyMap, 'delete');
-      // @ts-ignore - accessing private property for testing
+      // @ts-expect-error - accessing private property for testing
       limiter.requests = deleteSpyMap;
 
       const now = Date.now();
       deleteSpyMap.set(ip1, { count: 1, resetTime: now - 1000 }); // expired
       deleteSpyMap.set(ip2, { count: 1, resetTime: now + 50000 }); // not expired
 
-      // @ts-ignore - calling private method for testing
+      // @ts-expect-error - calling private method for testing
       limiter.cleanup();
 
       expect(deleteSpy).toHaveBeenCalledTimes(1);
@@ -155,7 +157,7 @@ describe('RateLimiter', () => {
       limiter.isAllowed(ip);
       limiter.isAllowed(ip);
 
-      // @ts-ignore - accessing private method for testing
+      // @ts-expect-error - accessing private method for testing
       const cleanupSpy = vi.spyOn(limiter, 'cleanup');
 
       vi.advanceTimersByTime(5 * 1000);

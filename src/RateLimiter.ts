@@ -2,7 +2,8 @@
  * @description Simple in-memory rate limiter.
  */
 export class RateLimiter {
-  private requests: Map<string, { count: number; resetTime: number }> = new Map();
+  private requests: Map<string, { count: number; resetTime: number }> =
+    new Map();
   private readonly limit: number;
   private readonly windowMs: number;
 
@@ -46,7 +47,8 @@ export class RateLimiter {
     const key = ip || 'unknown';
 
     const entry = this.requests.get(key);
-    if (!entry || entry.resetTime < now) return Math.floor((now + this.windowMs) / 1000);
+    if (!entry || entry.resetTime < now)
+      return Math.floor((now + this.windowMs) / 1000);
 
     return Math.floor(entry.resetTime / 1000);
   }

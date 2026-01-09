@@ -20,6 +20,7 @@ import { Router } from './Router.js';
 
 import { baseConfig } from './config.js';
 import { configDefaults } from './utils/configDefaults.js';
+import { parseMultipartFormData } from './utils/multipartParser.js';
 
 /**
  * @description MikroServe manages HTTP server operations with routing.
@@ -28,12 +29,15 @@ export class MikroServe {
   private config: MikroServeConfiguration;
   private rateLimiter: RateLimiter;
   private router: Router;
+  private shutdownHandlers: Array<(...args: any[]) => void> = [];
 
   /**
    * @description Creates a new MikroServe instance.
    */
   constructor(options?: MikroServeOptions) {
-    const config = new MikroConf(baseConfig(options || {})).get<MikroServeConfiguration>();
+    const config = new MikroConf(
+      baseConfig(options || {})
+    ).get<MikroServeConfiguration>();
 
     if (config.debug) console.log('Using configuration:', config);
 
@@ -41,10 +45,12 @@ export class MikroServe {
     this.router = new Router();
 
     const requestsPerMinute =
-      config.rateLimit.requestsPerMinute || configDefaults().rateLimit.requestsPerMinute;
+      config.rateLimit.requestsPerMinute ||
+      configDefaults().rateLimit.requestsPerMinute;
     this.rateLimiter = new RateLimiter(requestsPerMinute, 60);
 
-    if (config.rateLimit.enabled === true) this.use(this.rateLimitMiddleware.bind(this));
+    if (config.rateLimit.enabled === true)
+      this.use(this.rateLimitMiddleware.bind(this));
   }
 
   /**
@@ -82,7 +88,10 @@ export class MikroServe {
   /**
    * @description Register a DELETE route.
    */
-  public delete(path: string, ...handlers: (RouteHandler | Middleware)[]): this {
+  public delete(
+    path: string,
+    ...handlers: (RouteHandler | Middleware)[]
+  ): this {
     this.router.delete(path, ...handlers);
     return this;
   }
@@ -106,7 +115,10 @@ export class MikroServe {
   /**
    * @description Register an OPTIONS route.
    */
-  public options(path: string, ...handlers: (RouteHandler | Middleware)[]): this {
+  public options(
+    path: string,
+    ...handlers: (RouteHandler | Middleware)[]
+  ): this {
     this.router.options(path, ...handlers);
     return this;
   }
@@ -122,7 +134,8 @@ export class MikroServe {
 
     server.listen(port, host, () => {
       const address = server.address() as AddressInfo;
-      const protocol = this.config.useHttps || this.config.useHttp2 ? 'https' : 'http';
+      const protocol =
+        this.config.useHttps || this.config.useHttp2 ? 'https' : 'http';
       console.log(
         `MikroServe running at ${protocol}://${address.address !== '::' ? address.address : 'localhost'}:${address.port}`
       );
@@ -139,7 +152,9 @@ export class MikroServe {
 
     if (this.config.useHttp2) {
       if (!this.config.sslCert || !this.config.sslKey)
-        throw new Error('SSL certificate and key paths are required when useHttp2 is true');
+        throw new Error(
+          'SSL certificate and key paths are required when useHttp2 is true'
+        );
 
       try {
         const httpsOptions = {
@@ -151,13 +166,17 @@ export class MikroServe {
         return http2.createSecureServer(httpsOptions, boundRequestHandler);
       } catch (error: any) {
         if (error.message.includes('key values mismatch'))
-          throw new Error(`SSL certificate and key do not match: ${error.message}`);
+          throw new Error(
+            `SSL certificate and key do not match: ${error.message}`
+          );
 
         throw error;
       }
     } else if (this.config.useHttps) {
       if (!this.config.sslCert || !this.config.sslKey)
-        throw new Error('SSL certificate and key paths are required when useHttps is true');
+        throw new Error(
+          'SSL certificate and key paths are required when useHttps is true'
+        );
 
       try {
         const httpsOptions = {
@@ -169,7 +188,9 @@ export class MikroServe {
         return https.createServer(httpsOptions, boundRequestHandler);
       } catch (error: any) {
         if (error.message.includes('key values mismatch'))
-          throw new Error(`SSL certificate and key do not match: ${error.message}`);
+          throw new Error(
+            `SSL certificate and key do not match: ${error.message}`
+          );
 
         throw error;
       }
@@ -181,15 +202,24 @@ export class MikroServe {
   /**
    * @description Rate limiting middleware.
    */
-  private async rateLimitMiddleware(context: any, next: () => Promise<any>): Promise<any> {
+  private async rateLimitMiddleware(
+    context: any,
+    next: () => Promise<any>
+  ): Promise<any> {
     const ip = context.req.socket.remoteAddress || 'unknown';
 
-    context.res.setHeader('X-RateLimit-Limit', this.rateLimiter.getLimit().toString());
+    context.res.setHeader(
+      'X-RateLimit-Limit',
+      this.rateLimiter.getLimit().toString()
+    );
     context.res.setHeader(
       'X-RateLimit-Remaining',
       this.rateLimiter.getRemainingRequests(ip).toString()
     );
-    context.res.setHeader('X-RateLimit-Reset', this.rateLimiter.getResetTime(ip).toString());
+    context.res.setHeader(
+      'X-RateLimit-Reset',
+      this.rateLimiter.getResetTime(ip).toString()
+    );
 
     if (!this.rateLimiter.isAllowed(ip)) {
       return {
@@ -235,7 +265,7 @@ export class MikroServe {
       }
 
       try {
-        // @ts-ignore
+        // @ts-expect-error
         req.body = await this.parseBody(req);
       } catch (error: any) {
         if (isDebug) console.error('Body parsing error:', error.message);
@@ -291,9 +321,10 @@ export class MikroServe {
     return new Promise((resolve, reject) => {
       const bodyChunks: Buffer[] = [];
       let bodySize = 0;
-      const MAX_BODY_SIZE = 1024 * 1024; // 1MB limit
+      const maxBodySize = this.config.maxBodySize;
 
-      let rejected = false;
+      let settled = false; // Track if promise is resolved or rejected
+      let timeoutId: NodeJS.Timeout | null = null;
 
       const isDebug = this.config.debug;
 
@@ -302,47 +333,100 @@ export class MikroServe {
         console.log('Content-Type:', contentType);
       }
 
+      // Set up request timeout if configured
+      if (this.config.requestTimeout > 0) {
+        timeoutId = setTimeout(() => {
+          if (!settled) {
+            settled = true;
+            if (isDebug) console.log('Request timeout exceeded');
+            reject(new Error('Request timeout'));
+          }
+        }, this.config.requestTimeout);
+      }
+
+      const cleanup = () => {
+        if (timeoutId) {
+          clearTimeout(timeoutId);
+          timeoutId = null;
+        }
+      };
+
       req.on('data', (chunk: Buffer) => {
-        bodySize += chunk.length;
-
-        if (isDebug) console.log(`Received chunk: ${chunk.length} bytes, total size: ${bodySize}`);
-
-        if (bodySize > MAX_BODY_SIZE && !rejected) {
-          rejected = true;
-
-          if (isDebug) console.log(`Body size exceeded limit: ${bodySize} > ${MAX_BODY_SIZE}`);
-
-          reject(new Error('Request body too large'));
+        if (settled) {
+          // Continue draining but don't process
           return;
         }
 
-        if (!rejected) bodyChunks.push(chunk);
+        bodySize += chunk.length;
+
+        if (isDebug)
+          console.log(
+            `Received chunk: ${chunk.length} bytes, total size: ${bodySize}`
+          );
+
+        if (bodySize > maxBodySize) {
+          settled = true;
+          cleanup();
+
+          if (isDebug)
+            console.log(
+              `Body size exceeded limit: ${bodySize} > ${maxBodySize}`
+            );
+
+          reject(new Error('Request body too large'));
+          // Continue draining the request to avoid connection issues
+          return;
+        }
+
+        bodyChunks.push(chunk);
       });
 
       req.on('end', () => {
-        if (rejected) return;
+        if (settled) return;
+        settled = true;
+        cleanup();
 
         if (isDebug) console.log(`Request body complete: ${bodySize} bytes`);
 
         try {
           if (bodyChunks.length > 0) {
-            const bodyString = Buffer.concat(bodyChunks).toString('utf8');
+            const bodyBuffer = Buffer.concat(bodyChunks);
 
+            // Handle different content types
             if (contentType.includes('application/json')) {
               try {
+                const bodyString = bodyBuffer.toString('utf8');
                 resolve(JSON.parse(bodyString));
               } catch (error: any) {
-                reject(new Error(`Invalid JSON in request body: ${error.message}`));
+                reject(
+                  new Error(`Invalid JSON in request body: ${error.message}`)
+                );
               }
-            } else if (contentType.includes('application/x-www-form-urlencoded')) {
+            } else if (
+              contentType.includes('application/x-www-form-urlencoded')
+            ) {
+              const bodyString = bodyBuffer.toString('utf8');
               const formData: Record<string, string> = {};
               new URLSearchParams(bodyString).forEach((value, key) => {
                 formData[key] = value;
               });
               resolve(formData);
+            } else if (contentType.includes('multipart/form-data')) {
+              // Parse multipart form data
+              try {
+                const parsed = parseMultipartFormData(bodyBuffer, contentType);
+                resolve(parsed);
+              } catch (error: any) {
+                reject(
+                  new Error(`Invalid multipart form data: ${error.message}`)
+                );
+              }
+            } else if (this.isBinaryContentType(contentType)) {
+              // Return raw Buffer for binary content types
+              resolve(bodyBuffer);
             } else {
-              // Default to raw text
-              resolve(bodyString);
+              // Default to UTF-8 string for text-based content
+              resolve(bodyBuffer.toString('utf8'));
             }
           } else {
             resolve({});
@@ -353,10 +437,43 @@ export class MikroServe {
       });
 
       req.on('error', (error: Error) => {
-        // Don't reject if we've already rejected due to size
-        if (!rejected) reject(new Error(`Error reading request body: ${error.message}`));
+        // Don't reject if we've already settled
+        if (!settled) {
+          settled = true;
+          cleanup();
+          reject(new Error(`Error reading request body: ${error.message}`));
+        }
+      });
+
+      // Clean up timeout on close
+      req.on('close', () => {
+        cleanup();
       });
     });
+  }
+
+  /**
+   * @description Checks if a content type is binary.
+   */
+  private isBinaryContentType(contentType: string): boolean {
+    const binaryTypes = [
+      'application/octet-stream',
+      'application/pdf',
+      'application/zip',
+      'application/gzip',
+      'application/x-tar',
+      'application/x-rar-compressed',
+      'application/x-7z-compressed',
+      'image/',
+      'video/',
+      'audio/',
+      'application/vnd.ms-excel',
+      'application/vnd.openxmlformats-officedocument',
+      'application/msword',
+      'application/vnd.ms-powerpoint'
+    ];
+
+    return binaryTypes.some((type) => contentType.includes(type));
   }
 
   /**
@@ -366,16 +483,24 @@ export class MikroServe {
     const origin = req.headers.origin;
     const { allowedDomains = ['*'] } = this.config;
 
-    if (!origin || allowedDomains.length === 0) res.setHeader('Access-Control-Allow-Origin', '*');
-    else if (allowedDomains.includes('*')) res.setHeader('Access-Control-Allow-Origin', '*');
+    if (!origin || allowedDomains.length === 0)
+      res.setHeader('Access-Control-Allow-Origin', '*');
+    else if (allowedDomains.includes('*'))
+      res.setHeader('Access-Control-Allow-Origin', '*');
     else if (allowedDomains.includes(origin)) {
       res.setHeader('Access-Control-Allow-Origin', origin);
       // When sending specific origin, Vary header is necessary for correct caching
       res.setHeader('Vary', 'Origin');
     }
 
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, PATCH, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    res.setHeader(
+      'Access-Control-Allow-Methods',
+      'GET, POST, PUT, DELETE, PATCH, OPTIONS'
+    );
+    res.setHeader(
+      'Access-Control-Allow-Headers',
+      'Content-Type, Authorization'
+    );
     res.setHeader('Access-Control-Max-Age', '86400'); // 24 hours
   }
 
@@ -386,12 +511,14 @@ export class MikroServe {
     const securityHeaders: Record<string, string> = {
       'X-Content-Type-Options': 'nosniff',
       'X-Frame-Options': 'DENY',
-      'Content-Security-Policy': "default-src 'self'; script-src 'self'; object-src 'none'",
+      'Content-Security-Policy':
+        "default-src 'self'; script-src 'self'; object-src 'none'",
       'X-XSS-Protection': '1; mode=block'
     };
 
     if (isHttps || this.config.useHttp2)
-      securityHeaders['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains';
+      securityHeaders['Strict-Transport-Security'] =
+        'max-age=31536000; includeSubDomains';
 
     if (res instanceof http.ServerResponse) {
       // HTTP/1.1 response
@@ -429,7 +556,9 @@ export class MikroServe {
       writeHead: (statusCode: number, headers: any) => void;
       end: (chunk?: string | Buffer) => void;
     } => {
-      return typeof res.writeHead === 'function' && typeof res.end === 'function';
+      return (
+        typeof res.writeHead === 'function' && typeof res.end === 'function'
+      );
     };
 
     if (hasWriteHead(res)) {
@@ -440,13 +569,17 @@ export class MikroServe {
       else if (typeof response.body === 'string') res.end(response.body);
       else res.end(JSON.stringify(response.body));
     } else {
-      console.warn('Unexpected response object type without writeHead/end methods');
+      console.warn(
+        'Unexpected response object type without writeHead/end methods'
+      );
 
       (res as any).writeHead?.(response.statusCode, headers);
 
-      if (response.body === null || response.body === undefined) (res as any).end?.();
+      if (response.body === null || response.body === undefined)
+        (res as any).end?.();
       else if (response.isRaw) (res as any).end?.(response.body);
-      else if (typeof response.body === 'string') (res as any).end?.(response.body);
+      else if (typeof response.body === 'string')
+        (res as any).end?.(response.body);
       else (res as any).end?.(JSON.stringify(response.body));
     }
   }
@@ -460,19 +593,60 @@ export class MikroServe {
 
       if (error) console.error('Error:', error);
 
+      // Clean up event listeners
+      this.cleanupShutdownHandlers();
+
       server.close(() => {
         console.log('Server closed successfully');
-        // Use setImmediate to ensure this completes before process exits
-        setImmediate(() => process.exit(error ? 1 : 0));
+        // Only exit process if not in test environment
+        if (process.env.NODE_ENV !== 'test' && process.env.VITEST !== 'true') {
+          // Use setImmediate to ensure this completes before process exits
+          setImmediate(() => process.exit(error ? 1 : 0));
+        }
       });
     };
 
+    // Create handler references that we can remove later
+    const sigintHandler = () => shutdown();
+    const sigtermHandler = () => shutdown();
+    const uncaughtExceptionHandler = (error: Error) => shutdown(error);
+    const unhandledRejectionHandler = (error: Error) => shutdown(error);
+
+    // Store handlers for cleanup
+    this.shutdownHandlers = [
+      sigintHandler,
+      sigtermHandler,
+      uncaughtExceptionHandler,
+      unhandledRejectionHandler
+    ];
+
     // Soft shutdown codes
-    process.on('SIGINT', () => shutdown());
-    process.on('SIGTERM', () => shutdown());
+    process.on('SIGINT', sigintHandler);
+    process.on('SIGTERM', sigtermHandler);
 
     // Hard shutdown codes
-    process.on('uncaughtException', shutdown);
-    process.on('unhandledRejection', shutdown);
+    process.on('uncaughtException', uncaughtExceptionHandler);
+    process.on('unhandledRejection', unhandledRejectionHandler);
+  }
+
+  /**
+   * @description Cleans up shutdown event listeners to prevent memory leaks.
+   */
+  private cleanupShutdownHandlers(): void {
+    if (this.shutdownHandlers.length > 0) {
+      const [
+        sigintHandler,
+        sigtermHandler,
+        uncaughtExceptionHandler,
+        unhandledRejectionHandler
+      ] = this.shutdownHandlers;
+
+      process.removeListener('SIGINT', sigintHandler);
+      process.removeListener('SIGTERM', sigtermHandler);
+      process.removeListener('uncaughtException', uncaughtExceptionHandler);
+      process.removeListener('unhandledRejection', unhandledRejectionHandler);
+
+      this.shutdownHandlers = [];
+    }
   }
 }

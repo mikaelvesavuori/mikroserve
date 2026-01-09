@@ -58,6 +58,18 @@ export type MikroServeConfiguration = {
   debug: boolean;
 
   /**
+   * Maximum request body size in bytes.
+   * @default 1048576 (1MB)
+   */
+  maxBodySize: number;
+
+  /**
+   * Request timeout in milliseconds. Set to 0 to disable.
+   * @default 30000 (30 seconds)
+   */
+  requestTimeout: number;
+
+  /**
    * Rate limiter settings.
    */
   rateLimit: {
@@ -127,7 +139,9 @@ export interface HandlerResponse {
 /**
  * @description Route handler function signature.
  */
-export type RouteHandler = (context: Context) => Promise<HandlerResponse> | HandlerResponse;
+export type RouteHandler = (
+  context: Context
+) => Promise<HandlerResponse> | HandlerResponse;
 
 /**
  * @description Middleware function signature.
@@ -155,7 +169,11 @@ export interface PathPattern {
   paramNames: string[];
 }
 
-export type ServerType = http.Server | https.Server | http2.Http2Server | http2.Http2SecureServer;
+export type ServerType =
+  | http.Server
+  | https.Server
+  | http2.Http2Server
+  | http2.Http2SecureServer;
 export type RequestType = http.IncomingMessage | http2.Http2ServerRequest;
 export type ResponseType =
   | http.ServerResponse
@@ -163,6 +181,9 @@ export type ResponseType =
   | {
       setHeader: (name: string, value: string) => void;
       getHeaders?: () => Record<string, string | string[] | number>;
-      writeHead: (statusCode: number, headers: Record<string, string | string[] | number>) => void;
+      writeHead: (
+        statusCode: number,
+        headers: Record<string, string | string[] | number>
+      ) => void;
       statusCode?: number;
     };
