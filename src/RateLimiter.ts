@@ -11,7 +11,9 @@ export class RateLimiter {
     this.limit = limit;
     this.windowMs = windowSeconds * 1000;
 
-    setInterval(() => this.cleanup(), this.windowMs);
+    const interval = setInterval(() => this.cleanup(), this.windowMs);
+    // Don't keep the process alive just to run the cleanup sweep
+    interval.unref?.();
   }
 
   public getLimit(): number {

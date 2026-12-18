@@ -689,3 +689,90 @@ describe('Router', () => {
     });
   });
 });
+
+describe('Router pattern safety', () => {
+  let router: Router;
+  let mockReq: Partial<http.IncomingMessage>;
+  let mockRes: Partial<http.ServerResponse>;
+
+  beforeEach(() => {
+    router = new Router();
+
+    mockReq = {
+      method: 'GET',
+      url: '/test',
+      headers: {
+        host: 'localhost:3000'
+      },
+      on: vi.fn()
+    };
+
+    mockRes = {
+      setHeader: vi.fn(),
+      getHeader: vi.fn(),
+      writeHead: vi.fn(),
+      write: vi.fn(),
+      end: vi.fn()
+    };
+  });
+
+  test('It should match route paths containing regex special characters literally', async () => {
+    const handler = vi
+      .fn()
+      .mockReturnValue({ statusCode: 200, body: { ok: true } });
+    router.get('/files/v1.2/report+final', handler);
+
+    mockReq.url = '/files/v1.2/report+final';
+    const match = await router.handle(
+      mockReq as http.IncomingMessage,
+      mockRes as http.ServerResponse
+    );
+    expect(match).toEqual({ statusCode: 200, body: { ok: true } });
+
+    mockReq.method = 'GET';
+    mockReq.url = '/files/v1X2/report final';
+    const noMatch = await router.handle(
+      mockReq as http.IncomingMessage,
+      mockRes as http.ServerResponse
+    );
+    expect(noMatch).toBeNull();
+  });
+
+  test('It should decode percent-encoded route parameters', async () => {
+    const handler = vi
+      .fn()
+      .mockReturnValue({ statusCode: 200, body: { ok: true } });
+    router.get('/users/:id', handler);
+
+    mockReq.url = '/users/%40someone%20else';
+    await router.handle(
+      mockReq as http.IncomingMessage,
+      mockRes as http.ServerResponse
+    );
+
+    expect(handler).toHaveBeenCalledWith(
+      expect.objectContaining({
+        params: { id: '@someone else' }
+      })
+    );
+  });
+
+  test('It should fall back to the raw value for invalid percent sequences', async () => {
+    const handler = vi
+      .fn()
+      .mockReturnValue({ statusCode: 200, body: { ok: true } });
+    router.get('/users/:id', handler);
+
+    mockReq.url = '/users/100%';
+    await router.handle(
+      mockReq as http.IncomingMessage,
+      mockRes as http.ServerResponse
+    );
+
+    expect(handler).toHaveBeenCalledWith(
+      expect.objectContaining({
+        params: { id: '100%' }
+      })
+    );
+  });
+});

@@ -117,7 +117,15 @@ export class Router {
 
       const params: Record<string, string> = {};
       pathPattern.paramNames.forEach((name, index) => {
-        params[name] = match[index + 1] || '';
+        const rawValue = match[index + 1] || '';
+        // Path params are percent-encoded per the URL spec; decode them so
+        // handlers receive the actual value (falling back to the raw value
+        // if it contains invalid percent sequences)
+        try {
+          params[name] = decodeURIComponent(rawValue);
+        } catch {
+          params[name] = rawValue;
+        }
       });
 
       return { route, params };
@@ -261,19 +269,38 @@ export class Router {
   }
 
   /**
+   * @description Escape characters that have a special meaning in regular expressions.
+   */
+  private escapeRegExp(value: string): string {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  /**
    * @description Create a regex pattern for path matching.
    */
   private createPathPattern(path: string): PathPattern {
     const paramNames: string[] = [];
 
-    let pattern = path.replace(/\/:[^/]+/g, (match) => {
-      const paramName = match.slice(2);
-      paramNames.push(paramName);
-      return '/([^/]+)';
-    });
+    const isWildcard = path.endsWith('/*');
+    const segmentSource = isWildcard ? path.slice(0, -2) : path;
 
-    if (pattern.endsWith('/*')) {
-      pattern = `${pattern.slice(0, -2)}(?:/(.*))?`;
+    // Build the pattern piece by piece, escaping static segments so that
+    // characters like '.' or '+' in route paths are matched literally
+    let pattern = '';
+    let lastIndex = 0;
+
+    for (const match of segmentSource.matchAll(/\/:[^/]+/g)) {
+      const index = match.index ?? 0;
+      pattern += this.escapeRegExp(segmentSource.slice(lastIndex, index));
+      paramNames.push(match[0].slice(2));
+      pattern += '/([^/]+)';
+      lastIndex = index + match[0].length;
+    }
+
+    pattern += this.escapeRegExp(segmentSource.slice(lastIndex));
+
+    if (isWildcard) {
+      pattern += '(?:/(.*))?';
       paramNames.push('wildcard');
     } else pattern = pattern.replace(/\/$/, '/?');
 

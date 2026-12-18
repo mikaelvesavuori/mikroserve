@@ -170,10 +170,7 @@ export interface PathPattern {
 }
 
 export type ServerType =
-  | http.Server
-  | https.Server
-  | http2.Http2Server
-  | http2.Http2SecureServer;
+  http.Server | https.Server | http2.Http2Server | http2.Http2SecureServer;
 export type RequestType = http.IncomingMessage | http2.Http2ServerRequest;
 export type ResponseType =
   | http.ServerResponse

@@ -1998,3 +1998,129 @@ describe('Request Timeout', () => {
     expect(response.data.success).toBe(true);
   });
 });
+
+describe('HTTP semantics and response hardening', () => {
+  test('It should route plain OPTIONS requests to a registered OPTIONS handler', async () => {
+    const config = getTestConfig();
+    const app = new MikroServe(config);
+
+    app.options('/resource', (c: any) =>
+      c.json({ message: 'OPTIONS handler reached' })
+    );
+
+    const server = app.start();
+    activeServers.push(server);
+
+    await new Promise<void>((resolve) => {
+      if (server.listening) resolve();
+      else server.on('listening', () => resolve());
+    });
+
+    const url = getServerUrl(server);
+
+    // No Access-Control-Request-Method header -> not a CORS preflight
+    const response = await makeRequest(`${url}/resource`, {
+      method: 'OPTIONS'
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.data).toEqual({ message: 'OPTIONS handler reached' });
+  });
+
+  test('It should return 404 for OPTIONS requests without a handler or preflight headers', async () => {
+    const config = getTestConfig();
+    const app = new MikroServe(config);
+
+    const server = app.start();
+    activeServers.push(server);
+
+    await new Promise<void>((resolve) => {
+      if (server.listening) resolve();
+      else server.on('listening', () => resolve());
+    });
+
+    const url = getServerUrl(server);
+
+    const response = await makeRequest(`${url}/no-such-route`, {
+      method: 'OPTIONS',
+      resolveOnError: true
+    });
+
+    expect(response.statusCode).toBe(404);
+  });
+
+  test('It should still answer real CORS preflight requests with 204', async () => {
+    const config = getTestConfig();
+    const app = new MikroServe(config);
+
+    app.options('/resource', (c: any) =>
+      c.json({ message: 'OPTIONS handler reached' })
+    );
+
+    const server = app.start();
+    activeServers.push(server);
+
+    await new Promise<void>((resolve) => {
+      if (server.listening) resolve();
+      else server.on('listening', () => resolve());
+    });
+
+    const url = getServerUrl(server);
+
+    const response = await makeRequest(`${url}/resource`, {
+      method: 'OPTIONS',
+      headers: {
+        Origin: 'https://example.com',
+        'Access-Control-Request-Method': 'GET'
+      }
+    });
+
+    expect(response.statusCode).toBe(204);
+  });
+
+  test('It should set a JSON content type and content length on error responses', async () => {
+    const config = getTestConfig();
+    const app = new MikroServe(config);
+
+    const server = app.start();
+    activeServers.push(server);
+
+    await new Promise<void>((resolve) => {
+      if (server.listening) resolve();
+      else server.on('listening', () => resolve());
+    });
+
+    const url = getServerUrl(server);
+
+    const response = await makeRequest(`${url}/definitely-not-here`, {
+      resolveOnError: true
+    });
+
+    expect(response.statusCode).toBe(404);
+    expect(response.headers['content-type']).toContain('application/json');
+    expect(
+      Number.parseInt(response.headers['content-length'] as string, 10)
+    ).toBeGreaterThan(0);
+  });
+
+  test('It should not override a content type set by the handler', async () => {
+    const config = getTestConfig();
+    const app = new MikroServe(config);
+
+    app.get('/plain', (c: any) => c.text('hello'));
+
+    const server = app.start();
+    activeServers.push(server);
+
+    await new Promise<void>((resolve) => {
+      if (server.listening) resolve();
+      else server.on('listening', () => resolve());
+    });
+
+    const url = getServerUrl(server);
+
+    const response = await makeRequest(`${url}/plain`);
+
+    expect(response.headers['content-type']).toContain('text/plain');
+  });
+});

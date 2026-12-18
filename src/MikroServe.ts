@@ -251,17 +251,13 @@ export class MikroServe {
 
       if (isDebug) console.log(`${method} ${url}`);
 
-      // Handle CORS preflight
-      if (req.method === 'OPTIONS') {
-        if (res instanceof http.ServerResponse) {
-          res.statusCode = 204;
-          res.end();
-        } else {
-          const h2Res = res as http2.Http2ServerResponse;
-          h2Res.writeHead(204);
-          h2Res.end();
-        }
-        return;
+      // Handle CORS preflight requests only. Plain OPTIONS requests fall
+      // through to the router so that explicitly registered OPTIONS routes work.
+      if (
+        req.method === 'OPTIONS' &&
+        req.headers['access-control-request-method']
+      ) {
+        return this.respond(res, { statusCode: 204, body: null });
       }
 
       try {
@@ -520,18 +516,10 @@ export class MikroServe {
       securityHeaders['Strict-Transport-Security'] =
         'max-age=31536000; includeSubDomains';
 
-    if (res instanceof http.ServerResponse) {
-      // HTTP/1.1 response
-      Object.entries(securityHeaders).forEach(([name, value]) => {
-        res.setHeader(name, value);
-      });
-    } else {
-      // HTTP/2 response
-      const h2Res = res as http2.Http2ServerResponse;
-      Object.entries(securityHeaders).forEach(([name, value]) => {
-        h2Res.setHeader(name, value);
-      });
-    }
+    // Both HTTP/1.1 and HTTP/2 responses implement setHeader()
+    Object.entries(securityHeaders).forEach(([name, value]) => {
+      res.setHeader(name, value);
+    });
   }
 
   /**
@@ -546,41 +534,88 @@ export class MikroServe {
       isRaw?: boolean;
     }
   ): void {
-    const headers = {
-      ...(response.headers || {})
-    };
+    try {
+      // A client that disconnected leaves a destroyed response; writing to it
+      // throws, so detect that case and bail out instead of crashing the process
+      const isDestroyed =
+        (res as any).destroyed === true ||
+        (res as any).writableEnded === true ||
+        (typeof (res as any).writableFinished === 'boolean' &&
+          (res as any).writableFinished === true);
 
-    const hasWriteHead = (
-      res: any
-    ): res is {
-      writeHead: (statusCode: number, headers: any) => void;
-      end: (chunk?: string | Buffer) => void;
-    } => {
-      return (
-        typeof res.writeHead === 'function' && typeof res.end === 'function'
-      );
-    };
+      if (isDestroyed) return;
 
-    if (hasWriteHead(res)) {
-      res.writeHead(response.statusCode, headers);
+      const headers = {
+        ...(response.headers || {})
+      };
 
-      if (response.body === null || response.body === undefined) res.end();
-      else if (response.isRaw) res.end(response.body);
-      else if (typeof response.body === 'string') res.end(response.body);
-      else res.end(JSON.stringify(response.body));
-    } else {
-      console.warn(
-        'Unexpected response object type without writeHead/end methods'
+      const headerNames = Object.keys(headers).map((name) =>
+        name.toLowerCase()
       );
 
-      (res as any).writeHead?.(response.statusCode, headers);
+      // Read a header that may have been set through setHeader() by a middleware,
+      // since writeHead() merges with (and does not clear) those
+      const getExistingHeader = (name: string) => {
+        if (typeof (res as any).getHeader === 'function')
+          return (res as any).getHeader(name);
+        return Object.entries(headers).find(
+          ([key]) => key.toLowerCase() === name
+        )?.[1];
+      };
 
-      if (response.body === null || response.body === undefined)
-        (res as any).end?.();
-      else if (response.isRaw) (res as any).end?.(response.body);
-      else if (typeof response.body === 'string')
-        (res as any).end?.(response.body);
-      else (res as any).end?.(JSON.stringify(response.body));
+      // Default to a JSON content type for object bodies if not explicitly set
+      const isJsonBody =
+        !response.isRaw &&
+        response.body !== null &&
+        response.body !== undefined &&
+        typeof response.body === 'object' &&
+        !Buffer.isBuffer(response.body);
+
+      if (
+        isJsonBody &&
+        !headerNames.includes('content-type') &&
+        getExistingHeader('content-type') === undefined
+      )
+        headers['Content-Type'] = 'application/json; charset=utf-8';
+
+      // Compute the response payload once, so we can set Content-Length
+      let payload: string | Buffer | null = null;
+
+      if (response.body === null || response.body === undefined) payload = null;
+      else if (response.isRaw)
+        payload =
+          Buffer.isBuffer(response.body) || typeof response.body === 'string'
+            ? response.body
+            : Buffer.from(String(response.body));
+      else if (typeof response.body === 'string') payload = response.body;
+      else if (Buffer.isBuffer(response.body)) payload = response.body;
+      else payload = JSON.stringify(response.body);
+
+      if (
+        payload !== null &&
+        !headerNames.includes('content-length') &&
+        getExistingHeader('content-length') === undefined
+      )
+        headers['Content-Length'] = Buffer.byteLength(payload).toString();
+
+      const anyRes = res as any;
+      if (
+        typeof anyRes.writeHead !== 'function' ||
+        typeof anyRes.end !== 'function'
+      ) {
+        console.warn(
+          'Unexpected response object type without writeHead/end methods'
+        );
+        return;
+      }
+
+      anyRes.writeHead(response.statusCode, headers);
+      if (payload === null) anyRes.end();
+      else anyRes.end(payload);
+    } catch (error: any) {
+      // Never let a failed response write escalate into an uncaught
+      // exception/unhandled rejection that could take down the process
+      console.warn(`Failed to send response: ${error?.message || error}`);
     }
   }
 
@@ -588,7 +623,13 @@ export class MikroServe {
    * @description Sets up graceful shutdown handlers for a server.
    */
   setupGracefulShutdown(server: ServerType): void {
+    let shuttingDown = false;
+
     const shutdown = (error?: any) => {
+      // Guard against concurrent signals/errors triggering overlapping shutdowns
+      if (shuttingDown) return;
+      shuttingDown = true;
+
       console.log('Shutting down MikroServe server...');
 
       if (error) console.error('Error:', error);
@@ -596,7 +637,16 @@ export class MikroServe {
       // Clean up event listeners
       this.cleanupShutdownHandlers();
 
+      // Force-exit if connections fail to drain in time, so the process
+      // cannot hang forever on stubborn (e.g. long-polling) connections
+      const forceExitTimer = setTimeout(() => {
+        console.error('Graceful shutdown timed out, forcing exit');
+        process.exit(error ? 1 : 0);
+      }, 10000);
+      forceExitTimer.unref();
+
       server.close(() => {
+        clearTimeout(forceExitTimer);
         console.log('Server closed successfully');
         // Only exit process if not in test environment
         if (process.env.NODE_ENV !== 'test' && process.env.VITEST !== 'true') {
@@ -604,6 +654,11 @@ export class MikroServe {
           setImmediate(() => process.exit(error ? 1 : 0));
         }
       });
+
+      // Close idle keep-alive connections so server.close() can finish
+      const closeIdleConnections = (server as any).closeIdleConnections;
+      if (typeof closeIdleConnections === 'function')
+        closeIdleConnections.call(server);
     };
 
     // Create handler references that we can remove later
