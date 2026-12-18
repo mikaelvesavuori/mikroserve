@@ -85,6 +85,27 @@ export function parseMultipartFormData(
 }
 
 /**
+ * @description Reduce a filename to a safe basename: strip any directory
+ * components (both Unix and Windows style), dot segments, and control characters.
+ */
+function sanitizeFilename(filename: string): string {
+  const base = filename
+    .replace(/\\/g, '/')
+    .split('/')
+    .filter((segment) => segment !== '' && segment !== '.' && segment !== '..')
+    .pop()
+    ?.split('')
+    .filter((char) => {
+      const code = char.charCodeAt(0);
+      return code >= 32 && code !== 127;
+    })
+    .join('')
+    .trim();
+
+  return base || 'unnamed';
+}
+
+/**
  * @description Splits a buffer by boundary markers.
  */
 function splitByBoundary(buffer: Buffer, boundary: Buffer): Buffer[] {
@@ -153,10 +174,11 @@ function parsePart(part: Buffer): {
         name = nameMatch[1];
       }
 
-      // Extract filename
-      const filenameMatch = disposition.match(/filename="([^"]+)"/);
+      // Extract filename (sanitize to a plain basename so that a crafted name like
+      // "../../etc/passwd" cannot escape the upload directory when saved to disk)
+      const filenameMatch = disposition.match(/filename="([^"]*)"/);
       if (filenameMatch) {
-        filename = filenameMatch[1];
+        filename = sanitizeFilename(filenameMatch[1]);
       }
     } else if (lowerLine.startsWith('content-type:')) {
       contentType = line.substring('content-type:'.length).trim();
