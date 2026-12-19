@@ -419,6 +419,13 @@ c.html('<h1>Hello World</h1>', 200);
 // Binary response (for files, images, etc.)
 c.binary(buffer, 'image/png', 200);
 
+// Stream a file from disk without buffering it into memory —
+// progressive chunked transfer, byte-identical on Node and mikro.
+// Neither lane sets Content-Length (mikro refuses it on live
+// responses by design); both answer chunked with Connection: close.
+// A read error mid-stream truncates the body, never a short Content-Length.
+c.binaryStream('/absolute/path/to/large-file.bin', 'application/octet-stream', 200);
+
 // Form-urlencoded response
 c.form({ key: 'value' }, 200);
 

@@ -1,5 +1,6 @@
 import { URL } from 'node:url';
 
+import { binaryStream } from './utils/binaryStream.js';
 import type {
   Context,
   HandlerResponse,
@@ -180,6 +181,11 @@ export class Router {
         },
         isRaw: true
       }),
+      binaryStream: (
+        path: string,
+        contentType = 'application/octet-stream',
+        status = 200
+      ) => binaryStream({ res: res as any, path, contentType, status }),
       text: (content: any, status = 200) => ({
         statusCode: status,
         body: content,
@@ -217,6 +223,11 @@ export class Router {
             },
             isRaw: true
           }),
+          binaryStream: (
+            path: string,
+            contentType = 'application/octet-stream'
+          ) =>
+            binaryStream({ res: res as any, path, contentType, status: code }),
           text: (content) => ({
             statusCode: code,
             body: content,
