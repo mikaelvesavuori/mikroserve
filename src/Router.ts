@@ -14,6 +14,34 @@ import type {
 } from './interfaces/index.js';
 
 /**
+ * @description Build the binaryStream context helper bound to a raw response.
+ * The third argument accepts either a status override or the headers object
+ * (top-level default status is 200; on c.status(N) it is N).
+ */
+const makeBinaryStream = (res: ResponseType, defaultStatus: number) => {
+  return (
+    path: string,
+    contentType = 'application/octet-stream',
+    statusOrHeaders?: number | Record<string, string>,
+    headers?: Record<string, string>
+  ) => {
+    let status = defaultStatus;
+    let resolvedHeaders = headers;
+
+    if (typeof statusOrHeaders === 'number') status = statusOrHeaders;
+    else if (statusOrHeaders) resolvedHeaders = statusOrHeaders;
+
+    return binaryStream({
+      res: res as any,
+      path,
+      contentType,
+      status,
+      headers: resolvedHeaders
+    });
+  };
+};
+
+/**
  * @description Router class to manage routes and middleware.
  */
 export class Router {
@@ -181,11 +209,7 @@ export class Router {
         },
         isRaw: true
       }),
-      binaryStream: (
-        path: string,
-        contentType = 'application/octet-stream',
-        status = 200
-      ) => binaryStream({ res: res as any, path, contentType, status }),
+      binaryStream: makeBinaryStream(res, 200),
       text: (content: any, status = 200) => ({
         statusCode: status,
         body: content,
@@ -223,11 +247,7 @@ export class Router {
             },
             isRaw: true
           }),
-          binaryStream: (
-            path: string,
-            contentType = 'application/octet-stream'
-          ) =>
-            binaryStream({ res: res as any, path, contentType, status: code }),
+          binaryStream: makeBinaryStream(res, code),
           text: (content) => ({
             statusCode: code,
             body: content,

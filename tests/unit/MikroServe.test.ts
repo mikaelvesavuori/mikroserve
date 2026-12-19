@@ -2229,6 +2229,96 @@ describe('Streamed responses (binaryStream)', () => {
     expect(response.data.equals(fixtureBytes)).toBe(true);
   });
 
+  test('It should send extra headers (ETag, Cache-Control) with a streamed 200', async () => {
+    const app = new MikroServe(getTestConfig());
+
+    app.get('/stream-headers', (c: any) =>
+      c.binaryStream(fixturePath, 'application/octet-stream', 200, {
+        ETag: 'W/"204800-1700000000000"',
+        'Cache-Control': 'no-cache'
+      })
+    );
+
+    const server = app.start();
+    activeServers.push(server);
+
+    await new Promise<void>((resolve) => {
+      if (server.listening) resolve();
+      else server.on('listening', () => resolve());
+    });
+
+    const url = getServerUrl(server);
+    const response = await makeRequest(`${url}/stream-headers`, {
+      responseType: 'buffer'
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.headers.etag).toBe('W/"204800-1700000000000"');
+    expect(response.headers['cache-control']).toBe('no-cache');
+    // Still chunked, still no Content-Length (the no-resume law)
+    expect(response.headers['content-length']).toBeUndefined();
+    expect(response.headers['transfer-encoding']).toBe('chunked');
+    expect(response.headers.connection).toBe('close');
+    expect(response.data.equals(fixtureBytes)).toBe(true);
+  });
+
+  test('It should send extra headers through c.status(N).binaryStream as well', async () => {
+    const app = new MikroServe(getTestConfig());
+
+    app.get('/stream-headers-206', (c: any) =>
+      c.status(206).binaryStream(fixturePath, 'application/octet-stream', {
+        ETag: 'W/"204800-1700000000000"',
+        'Cache-Control': 'no-cache'
+      })
+    );
+
+    const server = app.start();
+    activeServers.push(server);
+
+    await new Promise<void>((resolve) => {
+      if (server.listening) resolve();
+      else server.on('listening', () => resolve());
+    });
+
+    const url = getServerUrl(server);
+    const response = await makeRequest(`${url}/stream-headers-206`, {
+      responseType: 'buffer'
+    });
+
+    expect(response.statusCode).toBe(206);
+    expect(response.headers.etag).toBe('W/"204800-1700000000000"');
+    expect(response.headers['cache-control']).toBe('no-cache');
+    expect(response.data.equals(fixtureBytes)).toBe(true);
+  });
+
+  test.each(['Content-Length', 'Transfer-Encoding', 'Connection'])(
+    'It should refuse the framing header %s loudly',
+    async (header) => {
+      const app = new MikroServe(getTestConfig());
+
+      app.get('/stream-refused', (c: any) =>
+        c.binaryStream(fixturePath, 'application/octet-stream', 200, {
+          [header]: 'bogus'
+        })
+      );
+
+      const server = app.start();
+      activeServers.push(server);
+
+      await new Promise<void>((resolve) => {
+        if (server.listening) resolve();
+        else server.on('listening', () => resolve());
+      });
+
+      const url = getServerUrl(server);
+      const response = await makeRequest(`${url}/stream-refused`, {
+        resolveOnError: true
+      });
+
+      expect(response.statusCode).toBe(500);
+    }
+  );
+
   test('It should fail with a 500 when the file does not exist', async () => {
     const app = new MikroServe(getTestConfig());
 
