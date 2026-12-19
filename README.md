@@ -424,7 +424,13 @@ c.binary(buffer, 'image/png', 200);
 // Neither lane sets Content-Length (mikro refuses it on live
 // responses by design); both answer chunked with Connection: close.
 // A read error mid-stream truncates the body, never a short Content-Length.
-c.binaryStream('/absolute/path/to/large-file.bin', 'application/octet-stream', 200);
+// Extra headers (ETag, Cache-Control, …) may be passed as the last argument
+// so conditional requests can earn a 304; Content-Length, Transfer-Encoding
+// and Connection are refused loudly.
+c.binaryStream('/absolute/path/to/large-file.bin', 'application/octet-stream', 200, {
+  ETag: 'W/"1234-1700000000000"',
+  'Cache-Control': 'no-cache'
+});
 
 // Form-urlencoded response
 c.form({ key: 'value' }, 200);

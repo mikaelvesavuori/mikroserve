@@ -108,14 +108,24 @@ export interface ResponseHelpers {
    * Stream a file from disk to the client progressively (no whole-file
    * buffering). Byte-identical on Node and mikro; neither lane sets
    * Content-Length, so both answer chunked with Connection: close.
+   * `headers` carries validators such as ETag/Cache-Control so conditional
+   * requests can earn a 304; Content-Length, Transfer-Encoding and
+   * Connection are refused loudly.
+   *
+   * The third argument accepts either a status code (on the top-level
+   * helper the default is 200; on `c.status(N).binaryStream` it overrides
+   * N) or a headers object directly.
+   *
    * @param path absolute or cwd-relative path to a readable file
    * @param contentType Content-Type header value
-   * @param status HTTP status code (default 200)
+   * @param statusOrHeaders HTTP status code, or the headers object
+   * @param headers extra response headers (ETag, Cache-Control, …)
    */
   binaryStream(
     path: string,
     contentType?: string,
-    status?: number
+    statusOrHeaders?: number | Record<string, string>,
+    headers?: Record<string, string>
   ): HandlerResponse;
   text(content: string, status?: number): HandlerResponse;
   json(data: any, status?: number): HandlerResponse;
