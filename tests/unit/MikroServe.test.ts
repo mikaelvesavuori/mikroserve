@@ -1,10 +1,12 @@
+import fs from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
 import type { AddressInfo } from 'node:net';
+import os from 'node:os';
 import path from 'node:path';
 import { URLSearchParams } from 'node:url';
 
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import type {
   MikroServeOptions,
@@ -2122,5 +2124,131 @@ describe('HTTP semantics and response hardening', () => {
     const response = await makeRequest(`${url}/plain`);
 
     expect(response.headers['content-type']).toContain('text/plain');
+  });
+});
+
+describe('Streamed responses (binaryStream)', () => {
+  let fixturePath: string;
+  let fixtureBytes: Buffer;
+
+  beforeEach(() => {
+    fixtureBytes = Buffer.alloc(200 * 1024);
+    for (let i = 0; i < fixtureBytes.length; i++) {
+      fixtureBytes[i] = (i * 31 + 7) & 0xff; // deterministic, includes 0x00
+    }
+    fixturePath = path.join(
+      os.tmpdir(),
+      `mikroserve-binarystream-${process.pid}-${Math.random().toString(36).slice(2)}.bin`
+    );
+    fs.writeFileSync(fixturePath, fixtureBytes);
+  });
+
+  afterEach(() => {
+    try {
+      fs.rmSync(fixturePath, { force: true });
+    } catch {
+      /* best effort */
+    }
+  });
+
+  test('It should stream the file with byte-identical content, chunked and no Content-Length', async () => {
+    const app = new MikroServe(getTestConfig());
+
+    app.get('/stream', (c: any) =>
+      c.binaryStream(fixturePath, 'application/octet-stream')
+    );
+
+    const server = app.start();
+    activeServers.push(server);
+
+    await new Promise<void>((resolve) => {
+      if (server.listening) resolve();
+      else server.on('listening', () => resolve());
+    });
+
+    const url = getServerUrl(server);
+    const response = await makeRequest(`${url}/stream`, {
+      responseType: 'buffer'
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.headers['content-type']).toBe('application/octet-stream');
+    expect(response.headers['content-length']).toBeUndefined();
+    expect(response.headers['transfer-encoding']).toBe('chunked');
+    expect(response.headers.connection).toBe('close');
+    expect(Buffer.isBuffer(response.data)).toBe(true);
+    expect(response.data.equals(fixtureBytes)).toBe(true);
+  });
+
+  test('It should honor the status and content-type arguments', async () => {
+    const app = new MikroServe(getTestConfig());
+
+    app.get('/stream-status', (c: any) =>
+      c.binaryStream(fixturePath, 'text/plain', 201)
+    );
+
+    const server = app.start();
+    activeServers.push(server);
+
+    await new Promise<void>((resolve) => {
+      if (server.listening) resolve();
+      else server.on('listening', () => resolve());
+    });
+
+    const url = getServerUrl(server);
+    const response = await makeRequest(`${url}/stream-status`, {
+      responseType: 'buffer'
+    });
+
+    expect(response.statusCode).toBe(201);
+    expect(response.headers['content-type']).toBe('text/plain');
+    expect(response.data.equals(fixtureBytes)).toBe(true);
+  });
+
+  test('It should expose the helper through c.status(N) as well', async () => {
+    const app = new MikroServe(getTestConfig());
+
+    app.get('/stream-206', (c: any) =>
+      c.status(206).binaryStream(fixturePath, 'application/octet-stream')
+    );
+
+    const server = app.start();
+    activeServers.push(server);
+
+    await new Promise<void>((resolve) => {
+      if (server.listening) resolve();
+      else server.on('listening', () => resolve());
+    });
+
+    const url = getServerUrl(server);
+    const response = await makeRequest(`${url}/stream-206`, {
+      responseType: 'buffer'
+    });
+
+    expect(response.statusCode).toBe(206);
+    expect(response.data.equals(fixtureBytes)).toBe(true);
+  });
+
+  test('It should fail with a 500 when the file does not exist', async () => {
+    const app = new MikroServe(getTestConfig());
+
+    app.get('/stream-missing', (c: any) =>
+      c.binaryStream(`${fixturePath}.nope`, 'text/plain')
+    );
+
+    const server = app.start();
+    activeServers.push(server);
+
+    await new Promise<void>((resolve) => {
+      if (server.listening) resolve();
+      else server.on('listening', () => resolve());
+    });
+
+    const url = getServerUrl(server);
+    const response = await makeRequest(`${url}/stream-missing`, {
+      resolveOnError: true
+    });
+
+    expect(response.statusCode).toBe(500);
   });
 });

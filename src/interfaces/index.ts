@@ -104,6 +104,19 @@ export type MikroServeOptions = Partial<MikroServeConfiguration>;
 export interface ResponseHelpers {
   raw: () => ResponseType;
   binary: (content: Buffer, contentType?: string) => HandlerResponse;
+  /**
+   * Stream a file from disk to the client progressively (no whole-file
+   * buffering). Byte-identical on Node and mikro; neither lane sets
+   * Content-Length, so both answer chunked with Connection: close.
+   * @param path absolute or cwd-relative path to a readable file
+   * @param contentType Content-Type header value
+   * @param status HTTP status code (default 200)
+   */
+  binaryStream(
+    path: string,
+    contentType?: string,
+    status?: number
+  ): HandlerResponse;
   text(content: string, status?: number): HandlerResponse;
   json(data: any, status?: number): HandlerResponse;
   html(content: string, status?: number): HandlerResponse;
