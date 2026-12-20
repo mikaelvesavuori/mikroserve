@@ -270,7 +270,8 @@ export class MikroServe {
           statusCode: 400,
           body: {
             error: 'Bad Request',
-            message: error.message
+            message: error.message,
+            code: 'BAD_REQUEST'
           }
         });
       }
@@ -285,7 +286,8 @@ export class MikroServe {
         statusCode: 404,
         body: {
           error: 'Not Found',
-          message: 'The requested endpoint does not exist'
+          message: 'The requested endpoint does not exist',
+          code: 'NOT_FOUND'
         }
       });
     } catch (error: any) {
@@ -294,7 +296,8 @@ export class MikroServe {
         statusCode: 500,
         body: {
           error: 'Internal Server Error',
-          message: isDebug ? error.message : 'An unexpected error occurred'
+          message: isDebug ? error.message : 'An unexpected error occurred',
+          code: 'INTERNAL_ERROR'
         }
       });
     } finally {
