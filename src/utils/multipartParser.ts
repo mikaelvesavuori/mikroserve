@@ -15,6 +15,32 @@ export interface MultipartFormData {
 }
 
 /**
+ * @description Index of the first occurrence of `needle` in `buffer` at or
+ * after `fromIndex`. A plain byte-scan — works on every Buffer-like and does
+ * not rely on `Buffer.prototype.indexOf`, which is unavailable on some
+ * runtimes the package supports (e.g. the Mikro engine).
+ */
+function indexOfSubarray(
+  buffer: Buffer,
+  needle: Buffer,
+  fromIndex = 0
+): number {
+  if (needle.length === 0) return Math.max(0, fromIndex);
+  const lastStart = buffer.length - needle.length;
+  for (let i = Math.max(0, fromIndex); i <= lastStart; i += 1) {
+    let matched = true;
+    for (let j = 0; j < needle.length; j += 1) {
+      if (buffer[i + j] !== needle[j]) {
+        matched = false;
+        break;
+      }
+    }
+    if (matched) return i;
+  }
+  return -1;
+}
+
+/**
  * @description Parses multipart/form-data from a Buffer.
  */
 export function parseMultipartFormData(
@@ -113,7 +139,7 @@ function splitByBoundary(buffer: Buffer, boundary: Buffer): Buffer[] {
   let start = 0;
 
   while (start < buffer.length) {
-    const index = buffer.indexOf(boundary, start);
+    const index = indexOfSubarray(buffer, boundary, start);
     if (index === -1) break;
 
     if (start !== index) {
@@ -147,7 +173,7 @@ function parsePart(part: Buffer): {
 } | null {
   // Find double CRLF that separates headers from body
   const doubleCRLF = Buffer.from('\r\n\r\n');
-  const headerEndIndex = part.indexOf(doubleCRLF);
+  const headerEndIndex = indexOfSubarray(part, doubleCRLF);
 
   if (headerEndIndex === -1) return null;
 

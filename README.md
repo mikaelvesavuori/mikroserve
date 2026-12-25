@@ -482,6 +482,17 @@ api.post('/upload', async (c: Context) => {
 
 4. **Binary responses**: Use `c.binary()` for files to avoid JSON serialization overhead
 
+## Testing
+
+```bash
+npm test             # licenses, types, lint, unit tests (vitest)
+npm run test:mikro   # the mikro-vs-node twin: builds src/MikroServe.ts, boots it
+                     # under both engines, byte-diffs the HTTP transcript
+                     # (set MIKRO_BIN=/path/to/mikro; defaults to ../mikro/build/mikro)
+```
+
+The `test:mikro` twin runs the real bundle under [Mikro](https://github.com/mikaelvesavuori/mikro) and Node and diffs every response byte-for-byte — it is what proves the multipart/form-data parser (and the rest of the request path) works on the Mikro engine, whose `Buffer` has no `indexOf`.
+
 ## License
 
 MIT. See the `LICENSE` file.

@@ -67,6 +67,70 @@ describe('parseMultipartFormData', () => {
     expect(file.filename).toBe('passwd');
   });
 
+  test('It should collect multiple files with the same name into an array', () => {
+    const body = buildMultipartBody(boundary, [
+      {
+        headers: [
+          'Content-Disposition: form-data; name="attachment"; filename="a.txt"'
+        ],
+        content: 'first'
+      },
+      {
+        headers: [
+          'Content-Disposition: form-data; name="attachment"; filename="b.txt"'
+        ],
+        content: 'second'
+      }
+    ]);
+
+    const { files } = parseMultipartFormData(body, contentType);
+    expect(Array.isArray(files.attachment)).toBe(true);
+    const list = files.attachment as Array<{ filename: string; data: Buffer }>;
+    expect(list.map((file) => file.filename)).toEqual(['a.txt', 'b.txt']);
+    expect(list[0].data.toString('utf8')).toBe('first');
+    expect(list[1].data.toString('utf8')).toBe('second');
+  });
+
+  test('It should collect multiple values for the same field into an array', () => {
+    const body = buildMultipartBody(boundary, [
+      {
+        headers: ['Content-Disposition: form-data; name="tag"'],
+        content: 'one'
+      },
+      {
+        headers: ['Content-Disposition: form-data; name="tag"'],
+        content: 'two'
+      }
+    ]);
+
+    const { fields } = parseMultipartFormData(body, contentType);
+    expect(fields.tag).toEqual(['one', 'two']);
+  });
+
+  test('It should preserve binary bytes and reject a missing boundary', () => {
+    const payload = Buffer.from([
+      0x89, 0x50, 0x4e, 0x47, 0x00, 0x0d, 0x0a, 0xff, 0xfe
+    ]);
+    const body = buildMultipartBody(boundary, [
+      {
+        headers: [
+          'Content-Disposition: form-data; name="bin"; filename="b.bin"',
+          'Content-Type: application/octet-stream'
+        ],
+        content: payload
+      }
+    ]);
+
+    const { files } = parseMultipartFormData(body, contentType);
+    const file = files.bin as { data: Buffer; size: number };
+    expect(file.size).toBe(payload.length);
+    expect(file.data.equals(payload)).toBe(true);
+
+    expect(() => parseMultipartFormData(body, 'multipart/form-data')).toThrow(
+      'Invalid multipart/form-data: missing boundary'
+    );
+  });
+
   test('It should strip Windows-style path components from filenames', () => {
     const body = buildMultipartBody(boundary, [
       {
