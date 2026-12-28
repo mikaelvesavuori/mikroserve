@@ -171,7 +171,23 @@ export class Router {
     res: ResponseType
   ): Promise<HandlerResponse | null> {
     const method = req.method || 'GET';
-    const url = new URL(req.url || '/', `http://${req.headers.host}`);
+
+    let url: URL;
+    try {
+      url = new URL(req.url || '/', `http://${req.headers.host}`);
+    } catch {
+      // A request-target that cannot be parsed is a client error (400),
+      // not a server fault (500)
+      return {
+        statusCode: 400,
+        body: {
+          error: 'Bad Request',
+          message: 'The request URL could not be parsed',
+          code: 'BAD_REQUEST'
+        }
+      };
+    }
+
     const path = url.pathname;
 
     const matched = this.match(method, path);
@@ -333,7 +349,8 @@ export class Router {
     if (isWildcard) {
       pattern += '(?:/(.*))?';
       paramNames.push('wildcard');
-    } else pattern = pattern.replace(/\/$/, '/?');
+    } else if (pattern.endsWith('/')) pattern = `${pattern.slice(0, -1)}/?`;
+    else pattern += '/?';
 
     return {
       pattern: new RegExp(`^${pattern}$`),

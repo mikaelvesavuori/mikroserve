@@ -482,6 +482,25 @@ api.post('/upload', async (c: Context) => {
 
 4. **Binary responses**: Use `c.binary()` for files to avoid JSON serialization overhead
 
+## Security considerations
+
+### Path traversal and route matching
+
+MikroServe normalizes the request-target **before** routing, using the WHATWG URL parser (the same rules browsers use). For `http` schemes this means:
+
+- `\` is treated as a path separator: `/public/..\admin/panel` collapses to `/admin/panel` — one path, not two different views of it
+- Dot segments are resolved, including percent-encoded ones (`%2e%2e`, `.%2e`, `%2e.`, case-insensitively)
+- Backslash/double-dot sequences such as `%2e%2e%5c` are **not** resolved (they stay encoded) and match no route unless you registered one literally
+
+Critically, **route matching, global middleware, and handlers all see the same normalized path** (`context.path`). There is no raw-vs-normalized mismatch inside the framework for an attacker to exploit, and route-level auth middleware cannot be side-stepped by aliasing the path through an open prefix — the request lands on the real route and passes through its middleware. `tests/unit/pathTraversal.test.ts` replays the traversal payload battery (`..\`, `%2e%2e`, double encoding, null bytes, semicolons, absolute-form request-target, trailing-slash and case variants) against a live server to lock this in.
+
+### Rules for your application
+
+1. **Never authorize on the raw `req.url`.** It is left unmodified on purpose (logging, debugging). Gate on `c.path` or on route-level middleware instead. `req.url.startsWith('/some-prefix')` is an anti-pattern — the raw bytes are attacker-controlled and may not resemble the path that actually matches.
+2. **Treat `c.params` as untrusted, decoded input.** `%2F` inside a param decodes to `/` (`:name` matching `..%2f..%2fetc%2fpasswd` yields `../../etc/passwd`). Never build filesystem paths from params without verifying containment, e.g. `path.resolve(root, name).startsWith(path.resolve(root) + path.sep)`.
+3. **`binaryStream` and file uploads**: `binaryStream(path)` streams whatever path the handler gives it — the framework does not confine it to a directory. Upload filenames from multipart bodies are sanitized to a plain basename server-side; file paths you construct yourself are your responsibility.
+4. Route matching is case-sensitive and percent-encoded slashes are never split. If you register `/Foo`, `/foo` is a different route.
+
 ## Testing
 
 ```bash
